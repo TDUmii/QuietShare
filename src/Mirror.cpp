@@ -16,6 +16,7 @@
 #include <cwchar>
 #include <cstdio>
 #include <utility>
+#include <atomic>
 
 namespace quietshare
 {
@@ -108,6 +109,10 @@ struct Closable : IInspectable
 {
     virtual HRESULT STDMETHODCALLTYPE Close() = 0;
 };
+struct FrameArrivedHandler : IUnknown
+{
+    virtual HRESULT STDMETHODCALLTYPE Invoke(IInspectable *, IInspectable *) = 0;
+};
 std::pair<int,int> SelectMonitorPair(const std::vector<MonitorInfo>& monitors,
                                    const std::wstring& source,const std::wstring& destination)
 {
@@ -132,6 +137,8 @@ constexpr GUID kSupport = {0x2224a540,0x5974,0x49aa,{0xb2,0x32,0x08,0x82,0x53,0x
 constexpr GUID kAccess = {0xa9b3d012,0x3df2,0x4ee3,{0xb8,0xd1,0x86,0x95,0xf4,0x57,0xd3,0xc1}};
 constexpr GUID kClosable = {0x30d5a829,0x7fa4,0x4026,{0x83,0xbb,0xd7,0x5b,0xae,0x4e,0xa9,0x9e}};
 constexpr GUID kSession2 = {0x2c39ae40,0x7d2e,0x5044,{0x80,0x4e,0x8b,0x67,0x99,0xd4,0xcf,0x9e}};
+constexpr GUID kFrameArrivedHandler = {0x51a947f7,0x79cf,0x5a3e,{0xa3,0xa5,0x12,0x89,0xcf,0xa6,0xdf,0xe8}};
+constexpr GUID kAgileObject = {0x94ea2b94,0xe9cc,0x49e0,{0xc0,0xff,0xee,0x64,0xca,0x8f,0x5b,0x90}};
 template<class T> T Procedure(HMODULE module,const char *name)
 {
     const FARPROC address=module?GetProcAddress(module,name):nullptr;
@@ -152,6 +159,59 @@ public:
     explicit operator bool() const { return p != nullptr; }
     T **put() { reset(); return &p; }
     void reset() { if (p) { p->Release(); p = nullptr; } }
+};
+// The free-threaded WGC callback owns no controller, capture or UI objects.
+// A stale callback/message retains only this disabled state and an integer ID.
+struct FrameWake
+{
+    const HWND window;
+    const unsigned serial;
+    std::atomic<bool> enabled{true},posted{false};
+    PTP_WAIT deadlineWait=nullptr;
+    explicit FrameWake(HWND target):window(target),serial(NextSerial()) {}
+    ~FrameWake() {enabled=false;CloseDeadline();}
+    static unsigned NextSerial() {static std::atomic<unsigned> value{0};return ++value;}
+    static void CALLBACK Deadline(PTP_CALLBACK_INSTANCE,void *context,PTP_WAIT,TP_WAIT_RESULT)
+    {
+        auto &wake=*static_cast<FrameWake *>(context);
+        // posted stays true while waiting. A deadline must bypass Signal's
+        // coalescing guard, and reach native modal message loops as well.
+        if(wake.enabled.load())PostMessageW(wake.window,MirrorFrameReadyMessage,wake.serial,1);
+    }
+    bool CreateDeadline() {deadlineWait=CreateThreadpoolWait(Deadline,this,nullptr);return deadlineWait!=nullptr;}
+    void CancelDeadline() {if(deadlineWait)SetThreadpoolWait(deadlineWait,nullptr,nullptr);}
+    void CloseDeadline()
+    {
+        if(!deadlineWait)return;
+        CancelDeadline();WaitForThreadpoolWaitCallbacks(deadlineWait,TRUE);
+        CloseThreadpoolWait(deadlineWait);deadlineWait=nullptr;
+    }
+    void Signal()
+    {
+        if(enabled.load()&&!posted.exchange(true)&&
+           !PostMessageW(window,MirrorFrameReadyMessage,serial,0))posted=false;
+    }
+};
+class FrameWakeHandler final : public FrameArrivedHandler
+{
+    std::atomic<ULONG> refs{1};
+    std::shared_ptr<FrameWake> wake;
+    Com<IUnknown> marshaler;
+public:
+    explicit FrameWakeHandler(std::shared_ptr<FrameWake> value):wake(std::move(value))
+    {CoCreateFreeThreadedMarshaler(this,marshaler.put());}
+    HRESULT STDMETHODCALLTYPE QueryInterface(REFIID iid,void **value) override
+    {
+        if(!value)return E_POINTER;
+        *value=nullptr;
+        if(iid==IID_IUnknown||iid==kFrameArrivedHandler||iid==kAgileObject)
+        {*value=static_cast<FrameArrivedHandler *>(this);AddRef();return S_OK;}
+        if(iid==IID_IMarshal&&marshaler)return marshaler->QueryInterface(iid,value);
+        return E_NOINTERFACE;
+    }
+    ULONG STDMETHODCALLTYPE AddRef() override {return ++refs;}
+    ULONG STDMETHODCALLTYPE Release() override {const ULONG count=--refs;if(!count)delete this;return count;}
+    HRESULT STDMETHODCALLTYPE Invoke(IInspectable *,IInspectable *) override {wake->Signal();return S_OK;}
 };
 void CloseObject(IUnknown *object)
 {
@@ -423,13 +483,31 @@ struct Capture
     Com<CaptureItem> item;
     Com<FramePool> pool;
     Com<CaptureSession> session;
+    Com<FrameArrivedHandler> frameHandler;
+    INT64 frameToken=0;
+    bool frameSubscribed=false;
     Size32 size{},poolSize{};
     bool emptyWindowFrame=false;
     ~Capture() { Clear(); }
     void Clear()
     {
+        RemoveFrameWake();
         CloseObject(session.get()); CloseObject(pool.get()); session.reset(); pool.reset(); item.reset();
         winrtDevice.reset(); context.reset(); device.reset(); size=poolSize={};emptyWindowFrame=false;
+    }
+    void RemoveFrameWake()
+    {
+        if(frameSubscribed){frameSubscribed=false;if(pool)pool->RemoveFrameArrived(frameToken);}
+        frameHandler.reset();frameToken=0;
+    }
+    bool AddFrameWake(const std::shared_ptr<FrameWake> &wake)
+    {
+        RemoveFrameWake();
+        if(!pool)return false;
+        *frameHandler.put()=new FrameWakeHandler(wake);
+        frameSubscribed=SUCCEEDED(pool->FrameArrived(frameHandler.get(),&frameToken));
+        if(!frameSubscribed)frameHandler.reset();
+        return frameSubscribed;
     }
     bool CreateDevice(const MonitorInfo &monitor)
     {
@@ -787,6 +865,9 @@ struct MirrorController::Impl : std::enable_shared_from_this<MirrorController::I
     unsigned testPresentedFrames=0;
 #endif
     INT64 presentAfter=0,nextFrameAt=0;
+    std::shared_ptr<FrameWake> frameWake;
+    HANDLE frameTimer=nullptr;
+    bool frameTimerArmed=false;
     int resourceMode=2;
     unsigned frameCount=0;
     double fps=0;
@@ -804,7 +885,41 @@ struct MirrorController::Impl : std::enable_shared_from_this<MirrorController::I
         const HRESULT hr=RoInitialize(RO_INIT_SINGLETHREADED);
         roInitialized=SUCCEEDED(hr);
     }
-    ~Impl() { Clear();if(roInitialized)RoUninitialize(); }
+    ~Impl() { Clear();if(frameTimer)CloseHandle(frameTimer);if(roInitialized)RoUninitialize(); }
+    void CancelFrameDeadline()
+    {
+        if(frameWake)frameWake->CancelDeadline();
+        if(frameTimerArmed&&frameTimer)CancelWaitableTimer(frameTimer);
+        frameTimerArmed=false;
+    }
+    void DisableFrameWake()
+    {
+        if(frameWake){frameWake->enabled=false;frameWake->CloseDeadline();}
+        frameWake.reset();CancelFrameDeadline();
+    }
+    bool EnableFrameWake()
+    {
+        DisableFrameWake();
+        if(!frameTimer)frameTimer=CreateWaitableTimerExW(nullptr,nullptr,0x2,TIMER_MODIFY_STATE|SYNCHRONIZE);
+        if(!frameTimer)return false; // Keep the existing bounded polling fallback.
+        const unsigned attempt=epoch;
+        auto wake=std::make_shared<FrameWake>(privateWindow);
+        if(!wake->CreateDeadline())return false;
+        const bool subscribed=capture.AddFrameWake(wake);
+        if(!subscribed||epoch!=attempt){wake->enabled=false;return false;}
+        frameWake=std::move(wake);
+        frameWake->Signal(); // A static first frame may predate registration.
+        return true;
+    }
+    bool WaitForFrameDeadline(INT64 now)
+    {
+        if(now>=nextFrameAt)return false;
+        LARGE_INTEGER due{};due.QuadPart=-(nextFrameAt-now);
+        if(SetWaitableTimerEx(frameTimer,&due,0,nullptr,nullptr,nullptr,0))
+        {frameTimerArmed=true;SetThreadpoolWait(frameWake->deadlineWait,frameTimer,nullptr);return true;}
+        DisableFrameWake(); // A timer failure must not stall sharing.
+        return true;
+    }
     struct Operation
     {
         Impl &owner;
@@ -834,6 +949,7 @@ struct MirrorController::Impl : std::enable_shared_from_this<MirrorController::I
     }
     void Clear()
     {
+        DisableFrameWake();
         ++epoch;verified=false;running=false;fps=0;frameCount=0;presentAfter=0;nextFrameAt=0;
         frameBlankPending=false;windowPauseAt=0;windowBlank=false;
         ResetPreview();
@@ -1178,6 +1294,8 @@ void MirrorController::SetResourceMode(int mode)
     const int selected=std::clamp(mode,0,2);
     if(s.resourceMode==selected)return;
     s.resourceMode=selected;s.nextFrameAt=0;s.framesTick=s.Now();s.frameCount=0;s.fps=0;
+    s.CancelFrameDeadline();
+    if(s.frameWake){s.frameWake->posted=false;s.frameWake->Signal();}
 }
 int MirrorController::ResourceMode() const {return impl->resourceMode;}
 unsigned MirrorController::TargetFps() const
@@ -1185,7 +1303,7 @@ unsigned MirrorController::TargetFps() const
     constexpr unsigned limits[]={15,30,60};
     return limits[impl->resourceMode];
 }
-unsigned MirrorController::TickIntervalMs() const {return 500/TargetFps();}
+unsigned MirrorController::TickIntervalMs() const {return impl->frameWake?250:500/TargetFps();}
 bool MirrorController::IsVerified() const
 {
     const auto &s=*impl;
@@ -1288,6 +1406,7 @@ bool MirrorController::StartSource(const std::wstring &sourceId,const std::wstri
     ShowWindow(s.projector,SW_SHOWNOACTIVATE);
     if(s.epoch!=attempt)return false;
     UpdateWindow(s.projector);
+    if(s.epoch==attempt&&kind==Source::Window)s.EnableFrameWake();
     return s.epoch==attempt;
 }
 bool MirrorController::SubmitFrame(const void *bgra,unsigned width,unsigned height,unsigned stride)
@@ -1346,12 +1465,27 @@ void MirrorController::Tick()
     // Confidence belongs to this exact capture session. Continuously check the
     // actual safety invariants rather than expiring a healthy lesson by age.
     if(!s.ValidateEnvironment(now-s.checkTick>=500))return;
+    if(s.running&&now-s.framesTick>=1000)
+    {
+        s.fps=1000.0*s.frameCount/(now-s.framesTick);s.frameCount=0;s.framesTick=now;
+    }
     if(s.kind==Source::Window&&s.windowPauseAt)return;
     if(s.kind!=Source::Frames)
     {
         const INT64 frameTime=CaptureClock();
         if(!frameTime){s.Fail(State::CaptureFailed);return;}
-        if(!FrameDue(frameTime,TargetFps(),s.nextFrameAt))return;
+        const auto wake=s.frameWake;
+        if(wake)
+        {
+            // The 250 ms watchdog also drains once. This recovers a failed
+            // PostMessage or a static post-resize frame without fast polling.
+            if(s.WaitForFrameDeadline(frameTime))return;
+            s.CancelFrameDeadline();
+            // Clear before draining so an arrival during Next/Present queues
+            // another wake. Keep it set while waiting to coalesce fast sources.
+            wake->posted=false;
+        }
+        else if(!FrameDue(frameTime,TargetFps(),s.nextFrameAt))return;
         Com<CaptureFrame> frame;Com<ID3D11Texture2D> texture;
         const HRESULT hr=s.capture.Next(frame,texture,s.presentAfter,s.kind==Source::Window);
         if(s.epoch!=attempt){CloseObject(frame.get());return;}
@@ -1360,6 +1494,7 @@ void MirrorController::Tick()
         {s.windowBlank=true;s.frameBlankPending=true;}
         if(frame&&texture)
         {
+            if(wake)FrameDue(frameTime,TargetFps(),s.nextFrameAt);
             const bool presented=!s.running||s.renderer.Present(s.capture,texture.get());
             CloseObject(frame.get());
             if(s.epoch!=attempt)return;
@@ -1375,11 +1510,16 @@ void MirrorController::Tick()
 #endif
             }
         }
+        // Growth needs another UI turn to recreate the pool after this frame
+        // has retired, even when the fullscreen source becomes static.
+        if(s.frameWake&&(s.capture.poolSize.Width!=s.capture.size.Width||s.capture.poolSize.Height!=s.capture.size.Height))
+            s.frameWake->Signal();
     }
-    if(s.running&&now-s.framesTick>=1000)
-    {
-        s.fps=1000.0*s.frameCount/(now-s.framesTick);s.frameCount=0;s.framesTick=now;
-    }
+}
+void MirrorController::HandleFrameReady(unsigned serial)
+{
+    const auto wake=impl->frameWake;
+    if(wake&&wake->enabled.load()&&wake->serial==serial)Tick();
 }
 bool MirrorController::ConstrainPrivateWindowRect(RECT &proposed)
 {

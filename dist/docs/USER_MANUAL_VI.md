@@ -2,7 +2,7 @@
 
 > **Có hướng dẫn bằng ảnh:** [Xem 8 ảnh chụp giao diện có đánh số và khoanh đỏ](VISUAL_GUIDE_VI.md).
 
-Ấn bản tiếng Việt - QuietShare v0.26.1
+Ấn bản tiếng Việt - QuietShare v0.26.2
 
 Đọc, chuẩn bị và thuyết trình với lời nhắc riêng trên Windows.
 
@@ -579,6 +579,8 @@ Tab có nhãn **Đang chia sẻ** tiếp tục lên màn đích khi bạn xem ta
 Với cửa sổ Microsoft Edge bên ngoài, chọn **Ứng dụng**, rồi chọn cửa sổ Edge. Chế độ này thu nội dung đang hiện trong cửa sổ đã chọn. Chuyển tab Edge sẽ đổi nội dung được gửi. **Tab web** chỉ chọn tab bên trong QuietShare và giữ tab đó làm nguồn khi bạn xem các tab QuietShare khác.
 
 v0.26.0 phục hồi gián đoạn capture ngắn lúc cửa sổ đã chọn vào hoặc thoát toàn màn hình. Phục hồi bám đúng mã cửa sổ cũ, có thể tạm đứng hoặc trống hình và không đổi sang thu toàn màn hình. Thu nhỏ, đóng, thay hoặc ẩn cửa sổ quá lâu vẫn làm dừng chia sẻ. Nếu Canva mở cửa sổ trình chiếu khác, dùng **Đổi nguồn** để chủ động chọn cửa sổ mới. Lỗi bảo vệ, GPU hoặc cấu hình màn hình vẫn dừng theo quy tắc hiện có. Kiểm tra xem trước và đầu nhận thực tế sau khi chuyển. Thay đổi phục hồi này không xác lập rằng phiên Canva/Logiscool đã đăng nhập hoặc cấu hình hai màn vật lý đã được thử.
+
+v0.26.2 xử lý capture cửa sổ ngoài khi Windows báo có khung hình mới, dùng thời điểm chờ chính xác theo giới hạn 15/30/60 FPS đã chọn. Cách này giảm việc hỏi capture lặp lại lúc slide đứng yên và điều chỉnh nhịp chuyển động khi Canva hoặc Logiscool toàn màn hình. Bộ kiểm tra dự phòng 250 ms vẫn kiểm tra an toàn và lấy khung hình đang chờ nếu mất thông báo. Phục hồi đổi kích thước vẫn tiếp tục khi slide sau đó đứng yên. Trước mỗi lần gửi hình, ứng dụng vẫn kiểm tra bảo vệ và danh tính cửa sổ đã chọn. Nếu không thiết lập được thông báo hoặc bộ chờ, ứng dụng dùng cách hỏi định kỳ dự phòng. Độ mượt thực tế tùy nguồn, GPU và màn hình. Không chế độ nào cam kết đạt đúng FPS ghi trên nút.
 
 ### Tìm phần xem trước luồng đang gửi
 

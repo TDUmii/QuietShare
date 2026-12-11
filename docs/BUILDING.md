@@ -116,6 +116,29 @@ These are local median measurements over seven rounds using synthetic noisy imag
 
 Đây là trung vị bảy lượt đo cục bộ bằng ảnh nhiễu giả lập. Số đo không gồm CDP chụp ảnh, trình chiếu GPU hoặc đầu nhận vật lý. Kết quả bộ giải mã khoảng năm lần không phải mức tăng tốc toàn ứng dụng hay cam kết FPS. Dùng cùng tải và toolchain khi so trên máy khác.
 
+## External-window frame pacing / Nhịp capture cửa sổ ngoài
+
+v0.26.2 keeps external Edge capture in native WGC and D3D. A free-threaded FrameArrived callback only posts a coalesced wake message. Frame retrieval, GPU work and fresh privacy/source-identity validation stay on the owning UI thread. A one-shot high-resolution waitable timer enforces the 15/30/60 FPS processing cap without catch-up bursts. A 250 ms watchdog validates and drains pending work, including missed notifications and static fullscreen resize recovery. Event or timer setup failure retains the existing 33/16/8 ms polling fallback. Screen capture also retains polling. These limits do not control WGC's producer, website memory or the actual display rate.
+
+v0.26.2 giữ capture Edge bên ngoài bằng WGC và D3D native. Callback FrameArrived chạy tự do chỉ gửi thông báo đánh thức đã gom lại. Lấy khung hình, xử lý GPU và kiểm tra mới về bảo vệ/danh tính nguồn vẫn ở luồng giao diện sở hữu. Bộ chờ độ phân giải cao một lần giữ giới hạn xử lý 15/30/60 FPS, không chạy dồn để bù lượt chậm. Kiểm tra dự phòng 250 ms xác minh an toàn và lấy hình đang chờ, gồm thông báo bị mất hoặc phục hồi đổi kích thước toàn màn hình với slide đứng yên. Nếu không thiết lập được sự kiện hoặc bộ chờ, ứng dụng giữ cách hỏi định kỳ 33/16/8 ms. Capture màn hình cũng giữ cách hỏi định kỳ. Các giới hạn này không điều khiển bên tạo khung WGC, bộ nhớ website hay FPS thực trên màn hình.
+
+Run the same native synthetic workload against the local v0.26.1 baseline and current sources, sequentially from the repository root. The baseline snapshot comes from the local release tag and does not change the working tree:
+
+Chạy tuần tự cùng tải native giả lập với baseline v0.26.1 và mã hiện tại, tại thư mục gốc dự án. Snapshot baseline lấy từ tag phát hành cục bộ, không đổi cây làm việc:
+
+```powershell
+.\tests\run-edge-capture-benchmark.ps1 -CompilerRoot 'C:\path\to\mingw64\bin' -Label baseline -Baseline -Seconds 5
+.\tests\run-edge-capture-benchmark.ps1 -CompilerRoot 'C:\path\to\mingw64\bin' -Label candidate -Seconds 5
+```
+
+The default workload creates its own animated/static external source, then resizes it fullscreen and restores it. For a separately opened synthetic Edge page, add `-SourceHwnd <decimal-HWND> -Seconds 30`. Add `-ExpectedRed` only when its center is the fixture's expected red color. Fullscreen/restore must be driven separately in that known source. The harness uses real WGC, the production GPU renderer and full controller Tick, with test-only primed verification on a single monitor. It reads sample pixels outside timing and waits for native messages without a busy polling loop. JSON reports and binary/source hashes stay under ignored `artifacts/qa-edge-capture-<label>` folders.
+
+Tải mặc định tự tạo cửa sổ ngoài có chuyển động/đứng yên, rồi đổi sang toàn màn hình và khôi phục kích thước. Với trang Edge giả lập mở riêng, thêm `-SourceHwnd <HWND-thập-phân> -Seconds 30`. Chỉ thêm `-ExpectedRed` khi tâm trang có màu đỏ đúng mẫu. Điều khiển fullscreen/khôi phục riêng trên nguồn đã chọn đó. Harness dùng WGC thực, renderer GPU và Tick controller của ứng dụng. Trạng thái xác minh được chuẩn bị riêng cho kiểm thử trên một màn hình. Pixel mẫu được đọc ngoài khoảng đo, vòng chờ dùng thông báo native. JSON và mã băm giữ trong `artifacts/qa-edge-capture-<label>` bị bỏ qua.
+
+On the 2026-12-11 single-monitor host, an isolated external Edge CSS animation measured normal throughput at 48.73 to 54.63 FPS with effectively equal process CPU, and fullscreen throughput at 48.69 to 52.00 FPS with CPU at 5.08% to 4.49% of one logical core. Fullscreen p95 frame interval slightly increased, 32.68 to 33.33 ms. The static synthetic phase reduced timer wakes from 256 to 16 and CPU from 3.51% to 0.78% over four seconds. A separate 30-second fullscreen/restore run presented 1620 frames with zero capture errors, a correct final pixel sample and over 20 seconds of capture after restore. These are local single A/B samples, excluding Edge's separate renderer/GPU process CPU. They do not establish physical receiver FPS/latency or authenticated Canva/Logiscool performance. WGC timestamps can refer to a future compositor refresh, so signed timestamp age is not display latency.
+
+Trên máy một màn hình ngày 11/12/2026, hoạt ảnh CSS trong Edge riêng đo được 48,73 lên 54,63 FPS ở cửa sổ thường với CPU tiến trình gần như bằng nhau. Toàn màn hình từ 48,69 lên 52,00 FPS, CPU từ 5,08% xuống 4,49% một lõi logic. Khoảng frame p95 toàn màn hình hơi tăng, 32,68 lên 33,33 ms. Phase giả lập đứng yên giảm timer wake từ 256 xuống 16, CPU từ 3,51% xuống 0,78% trong bốn giây. Lượt fullscreen/khôi phục 30 giây riêng trình bày 1620 frame, không lỗi capture, pixel cuối đúng và tiếp tục capture hơn 20 giây sau khôi phục. Đây là từng cặp đo A/B cục bộ, không gồm CPU tiến trình renderer/GPU riêng của Edge. Chưa xác lập FPS/độ trễ đầu nhận vật lý hoặc hiệu năng Canva/Logiscool có đăng nhập. Timestamp WGC có thể nằm ở lần làm tươi compositor sắp tới, nên tuổi timestamp có dấu không phải độ trễ hiển thị.
+
 ## Optional speech runtime / Bộ nhận dạng tùy chọn
 
 Build the separate CPU add-on with MinGW-w64 GCC 13.1.0, CMake and Ninja:

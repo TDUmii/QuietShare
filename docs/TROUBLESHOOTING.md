@@ -42,6 +42,10 @@ For external Edge, choose **Presentation > Choose source > Window** and select t
 
 Với Edge bên ngoài, chọn **Trình chiếu > Chọn nguồn > Ứng dụng**, rồi chọn cửa sổ Edge. **Tab web** chỉ chọn tab bên trong QuietShare. v0.26.0 thử phục hồi gián đoạn capture ngắn khi chuyển toàn màn hình trên đúng cửa sổ đã chọn. Trong lúc phục hồi có thể tạm đứng hoặc trống hình. Ứng dụng không đổi sang thu toàn màn hình. Nếu Canva mở cửa sổ trình chiếu riêng, dùng **Đổi nguồn** để chọn cửa sổ đó. Đóng, thay hoặc thu nhỏ cửa sổ nguồn, lỗi capture kéo dài hay kiểm tra bảo vệ thất bại vẫn có thể dừng chia sẻ. Kiểm tra xem trước và màn người xem sau khi chuyển.
 
+v0.26.2 uses new-frame notifications and paced deadlines for external windows, with a 250 ms safety/recovery watchdog and fresh checks before each presentation. It also resumes resize recovery for a static slide. Choose the 15/30/60 FPS resource cap to suit the content. These are limits, not guaranteed frame rates. If Canva creates a new window, select it explicitly even after updating.
+
+v0.26.2 dùng thông báo khung hình mới và bộ chờ theo nhịp cho cửa sổ ngoài, có kiểm tra an toàn/phục hồi dự phòng 250 ms và kiểm tra mới trước mỗi lần gửi hình. Ứng dụng vẫn tiếp tục phục hồi đổi kích thước khi slide đứng yên. Chọn giới hạn tài nguyên 15/30/60 FPS tùy nội dung. Đây là giới hạn, không phải FPS được bảo đảm. Nếu Canva tạo cửa sổ mới, vẫn cần chủ động chọn cửa sổ đó sau cập nhật.
+
 ## Update fails or no notice appears / Lỗi cập nhật hoặc chưa có thông báo
 
 Use **Home > Check for updates** or **Settings > Data** to retry. Internet access to GitHub and its release-asset servers is required. A network error, rate limit, missing asset digest, insufficient disk space or hash mismatch leaves the current app unchanged. The download is direct HTTPS and does not launch IDM. After a verified download, select **Install update**. save your work and stop recording when asked. If QuietShare cannot close, no update files are replaced. The installer preserves user data and restarts the app after success. v0.25.0 does not contain this updater. install v0.26.0 or use its complete portable ZIP once.

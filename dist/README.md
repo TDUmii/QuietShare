@@ -14,7 +14,7 @@ A Windows companion for scripts, documents and web browsing. Smart Mirror sends 
 
 ![QuietShare Home / Trang chủ QuietShare](docs/quietshare-home.png)
 
-**v0.26.1:** Rust-optimized base64 for shared QuietShare tabs. / Rust tối ưu base64 của tab QuietShare chia sẻ.
+**v0.26.2:** Event-paced external windows. / Chia sẻ cửa sổ ngoài theo khung hình.
 
 ## 🚀 Get started / Bắt đầu
 

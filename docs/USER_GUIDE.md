@@ -175,6 +175,10 @@ Select **Presentation > Choose source > Window** for Edge or another external ap
 
 Chọn **Trình chiếu > Chọn nguồn > Ứng dụng** với Edge hoặc ứng dụng bên ngoài. Luồng chia sẻ lấy nội dung đang hiện trong cửa sổ đã chọn. **Tab web** chỉ ghim tab trình duyệt QuietShare. v0.26.0 phục hồi gián đoạn capture ngắn khi toàn màn hình trên cùng cửa sổ, có thể tạm đứng hoặc trống hình và không chuyển sang thu toàn màn hình. Thu nhỏ, đóng, thay cửa sổ hoặc lỗi bảo vệ vẫn có thể dừng đầu ra. Nếu Canva mở cửa sổ trình chiếu khác, dùng **Đổi nguồn** và xác nhận cửa sổ mới. Kiểm tra lại xem trước và màn người xem.
 
+v0.26.2 wakes external-window processing when Windows has a new frame and paces output to the selected 15/30/60 FPS cap. Static slides need less capture polling. A 250 ms watchdog checks safety and retrieves pending frames, including recovery after fullscreen resizing when content becomes static. Privacy and source-identity checks remain fresh before each presentation. Polling is retained if event or deadline setup fails. Actual FPS still depends on the source, GPU and display.
+
+v0.26.2 xử lý cửa sổ ngoài khi Windows báo có khung hình mới, điều chỉnh nhịp theo giới hạn 15/30/60 FPS đã chọn. Slide đứng yên cần ít lần hỏi capture hơn. Bộ kiểm tra dự phòng 250 ms vẫn kiểm tra an toàn và lấy hình đang chờ, kể cả sau đổi kích thước toàn màn hình rồi nội dung đứng yên. Bảo vệ và danh tính cửa sổ nguồn vẫn được kiểm tra mới trước mỗi lần gửi hình. Nếu không thiết lập được thông báo hoặc bộ chờ, ứng dụng dùng cách hỏi định kỳ dự phòng. FPS thực tế vẫn tùy nguồn, GPU và màn hình.
+
 ## Meeting notebook / Sổ ghi chép cuộc họp
 
 - Open **Meetings**, then **Export / more > Check playback and recognition**. Set language, output folder and optional Whisper model in **Settings > Meetings**. Small (466 MiB) prioritizes accuracy. Base (142 MiB) is lighter. Downloads require explicit Install.

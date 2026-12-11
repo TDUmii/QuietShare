@@ -15,6 +15,7 @@
 namespace quietshare
 {
 inline constexpr UINT MirrorStoppedMessage = WM_APP + 27;
+inline constexpr UINT MirrorFrameReadyMessage = WM_APP + 29;
 struct MonitorInfo
 {
     HMONITOR handle = nullptr;
@@ -39,7 +40,9 @@ CanaryResult ClassifyCanary(const unsigned char *bgra, int width, int height,
                            unsigned stride, COLORREF publicA, COLORREF publicB);
 
 // All methods run on the owning UI thread. Tick runs before revealing a viewer
-// and at TickIntervalMs while projecting. Status never includes private paths.
+// and at TickIntervalMs while projecting. Window capture also wakes on new
+// frames and pending FPS deadlines, including inside native modal UI loops.
+// Status never includes private paths.
 class MirrorController
 {
 public:
@@ -82,6 +85,7 @@ public:
     void SetDiagnosticPath(const std::wstring &path);
     std::wstring LastFailureDiagnostic() const;
     void Tick();
+    void HandleFrameReady(unsigned serial);
     // Apply before Windows commits a move/resize. A running projection pins the
     // private control window to its verified source display, never the output.
     bool ConstrainPrivateWindowRect(RECT &proposed);

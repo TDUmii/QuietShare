@@ -2,7 +2,7 @@
 
 > **Illustrated walkthrough:** [8 real UI screenshots with numbered red click targets](VISUAL_GUIDE_EN.md).
 
-English edition - QuietShare v0.26.1
+English edition - QuietShare v0.26.2
 
 Read, prepare and present with private notes on Windows.
 
@@ -579,6 +579,8 @@ The tab marked **Sharing** stays on the audience display while you browse other 
 For an external Microsoft Edge window, choose **Window**, then select that Edge window. This captures the selected window's active content. Switching its Edge tabs changes the outgoing content. **Web tab** selects only a tab inside QuietShare and keeps that selected tab pinned while you browse other QuietShare tabs.
 
 v0.26.0 recovers brief capture interruptions when the selected window enters or leaves fullscreen. Recovery stays on the same window handle and can briefly pause or blank the output. It never switches to the whole screen. A minimized, closed, replaced or persistently hidden window still stops sharing. If Canva opens a different presentation window, explicitly select it with **Change source**. Protection, GPU and display-topology failures retain their normal stops. Check the outgoing preview and the actual receiver after switching. These recovery changes do not establish that an authenticated Canva/Logiscool session or a physical two-display setup has been tested.
+
+v0.26.2 processes external-window capture when Windows reports a new frame, with precise deadlines for the selected 15/30/60 FPS cap. This reduces repeated capture polling when a slide is static and helps pace motion in Canva or Logiscool fullscreen. A 250 ms watchdog also checks safety and retrieves pending frames if a notification is missed. Resize recovery continues even when the next slide stays static. Every presentation still checks privacy and the selected window's identity. If event or deadline setup is unavailable, polling remains as a fallback. Actual smoothness depends on the source, GPU and display. No profile guarantees its stated FPS.
 
 ### Find the outgoing preview
 

@@ -148,6 +148,10 @@ Window fullscreen recovery stays attached to the originally confirmed window han
 
 Phục hồi toàn màn hình giữ đúng mã cửa sổ đã xác nhận ban đầu. Việc tạm đứng hoặc trống hình khi phục hồi không cho phép thu cả màn hình. Cửa sổ trình chiếu mới cần được chọn nguồn rõ ràng. lỗi riêng tư hoặc màn hình vẫn dừng đầu ra.
 
+External-window new-frame notifications only schedule work. Fresh privacy, display-affinity and selected-window identity checks still run on the owner thread before presentation. The 250 ms watchdog keeps validation and static-frame recovery active between notifications.
+
+Thông báo khung hình mới của cửa sổ ngoài chỉ lên lịch xử lý. Kiểm tra mới về bảo vệ, loại trừ capture và danh tính cửa sổ đã chọn vẫn chạy trên luồng sở hữu trước khi gửi hình. Bộ kiểm tra dự phòng 250 ms duy trì xác minh và phục hồi hình tĩnh giữa các thông báo.
+
 ## Reading and meeting data / Dữ liệu đọc và cuộc họp
 
 - PDF bookmarks, script-page links and the editable notebook use Windows DPAPI for the local user. Import retains one encrypted prior notebook. Exported TXT/VTT/Markdown and WAV files are ordinary local files.

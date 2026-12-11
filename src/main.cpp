@@ -4569,6 +4569,9 @@ LRESULT CALLBACK Proc(HWND h, UINT message, WPARAM wp, LPARAM lp)
             ResetTabProjection();ShowProjectionStoppedNotice();UpdateDocumentBar();UpdateButtons();
         }
         return 0;
+    case MirrorFrameReadyMessage:
+        if(!shuttingDown&&mirror)mirror->HandleFrameReady((unsigned)wp);
+        return 0;
     case BrowserTabActionMessage:
         if(wp==browser.Generation()&&page==Page::Browser&&!Blocked()) {
             browser.ProcessTabAction((int)lp);Layout();
@@ -5396,7 +5399,7 @@ LRESULT CALLBACK Proc(HWND h, UINT message, WPARAM wp, LPARAM lp)
                 MessageBoxW(h,(T(L"Chưa mở được trình cập nhật: ",L"Could not start the updater: ")+updateError).c_str(),L"QuietShare",MB_OK|MB_ICONWARNING);return 0;
             }
         }
-        shuttingDown=true;DestroyWindow(h);
+        shuttingDown=true;if(mirror)mirror->Stop();DestroyWindow(h);
         return 0;
     }
     case WM_DESTROY:

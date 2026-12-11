@@ -8,7 +8,7 @@ import shutil
 import subprocess
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = '0.26.1'
+VERSION = '0.26.2'
 
 def sha256(path):
     return hashlib.sha256((ROOT / path).read_bytes()).hexdigest()
@@ -42,6 +42,9 @@ def main():
     handoff = read('update-handoff.json')
     edge = read('qa-edge-fullscreen/edge-wgc-fullscreen.json')
     edge_binding = read('qa-edge-fullscreen/edge-wgc-source.json')
+    wake = read('qa-frame-wake/frame-wake-regression.json')
+    wake_binding = read('qa-frame-wake/frame-wake-source.json')
+    window_performance = read('edge-optimization/window-performance.json')
     decoder = read('qa-tab-decoder/tab-decoder-regression.json')
     documentation = read('docs-regression.json')
     manuals = read('manuals-regression.json')
@@ -69,6 +72,13 @@ def main():
     assert handoff['exeSha256']==actual_hash and handoff['setupSha256']==sha256('dist/QuietShare-Setup.exe') and handoff['failed']==0 and not handoff.get('failure')
     assert edge['errors']==0 and edge['sameWindow'] and edge['recoveredExpectedPixel'] and edge['capturedFrames']>0
     for path, expected in edge_binding['sourceSha256'].items():
+        assert sha256(path)==expected, path
+    assert wake['failed']==0 and wake['passed']>30
+    for path, expected in wake_binding.items():
+        if path!='testBinarySha256':assert sha256(path)==expected, path
+    assert sha256('artifacts/qa-frame-wake/frame-wake-regression.exe')==wake_binding['testBinarySha256']
+    assert window_performance['version']==VERSION and window_performance['failed']==0 and all(window_performance['checks'].values())
+    for path, expected in window_performance['sourceSha256'].items():
         assert sha256(path)==expected, path
     assert decoder['failed']==0 and decoder['passed']>2000 and all(decoder['rustChecks'].values())
     assert decoder['pipeline']['failed']==0 and all(0<item['rustCombinedMs']<item['combinedMs'] for item in decoder['pipeline']['cases'])
@@ -111,6 +121,7 @@ def main():
         ('qa-workspace', 'workspace-regression', 'workspace_regression.cpp'),
         ('qa-mirror', 'mirror-regression', 'mirror_regression.cpp'),
         ('qa-mirror', 'mirror-render-regression', 'mirror_render_regression.cpp'),
+        ('qa-frame-wake','frame-wake-regression','frame_wake_regression.cpp'),
         ('qa-mirror-window-guard', 'mirror-window-guard-regression', 'mirror_window_guard_regression.cpp'),
         ('qa-projection-notice', 'projection-notice-regression', 'projection_notice_regression.cpp'),
         ('qa-updater', 'updater-regression', 'updater_regression.cpp'),
@@ -143,6 +154,8 @@ def main():
         ('Scintilla / Lexilla / PDFium','qa-viewers/viewer-regression.json'),
         ('WGC / canary / cancellation','qa-mirror/mirror-regression.json'),
         ('D3D11 production renderer / WARP','qa-mirror/mirror-render-regression.json'),
+        ('Window capture event coalescing / modal deadlines / stale callbacks / privacy','qa-frame-wake/frame-wake-regression.json'),
+        ('External Edge capture / measured A-B workloads / fullscreen recovery','edge-optimization/window-performance.json'),
         ('Source window / geometry / native move and resize guard','qa-mirror-window-guard/mirror-window-guard-regression.json'),
         ('Projection interruption / native shell notice','qa-projection-notice/projection-notice-regression.json'),
         ('Official update metadata / direct setup download / SHA-256 / cancellation','qa-updater/updater-regression.json'),
@@ -198,6 +211,7 @@ def main():
               'longSession':{'status':'NOT RUN','reason':'No new physical receiver or long session soak requested; historical v0.9.1 soak is excluded from current release evidence and counts'},
               'sourceWindowGuard':guard,
               'externalEdgeFullscreen':{'observation':edge,'bindings':edge_binding},
+              'externalWindowPerformance':window_performance,
               'rustTabDecoder':decoder,
               'optionalSpeech':read('qa-speech/speech-runtime-regression.json'),
               'readingMeetingResources':reading_meeting.get('metrics',{}),
@@ -205,7 +219,8 @@ def main():
               'pdfCooperativeBudgetMs':750,'pdfStressObservedMs':viewer['renderBudgetTestMilliseconds'],
               'browser':{'metrics':browser['metrics'],'notTested':browser['notTested'],'profile':'Separate local profile; never exported'},
               'settingsInteraction':{'metrics':settings.get('metrics',{}),'method':'Owned native-window wheel/focus/click messages; no physical touchpad observation'},
-              'resourceProfiles':{'targetFps':[15,30,60],'pollIntervalMs':[33,16,8],'idleWatchdogMs':250,
+              'resourceProfiles':{'targetFps':[15,30,60],'fallbackPollIntervalMs':[33,16,8],'idleWatchdogMs':250,
+                  'externalWindowScheduler':'WGC frame messages and one-shot high-resolution deadlines',
                   'default':'Performance 60','wgcProducerRate':'Not forced; profiles cap app polling/copy/render work',
                   'userReportedExtendFpsApprox':60,'physicalExtendIndependentlyVerified':False},
               'screenshots':'Native renderer with synthetic data in a separate QA build; not HTML mockups or receiver evidence'}
@@ -252,7 +267,8 @@ Detailed sanitized check names and payload metadata: [test-evidence-v{VERSION}.j
 - **Recall:** the shipping Ctrl+Alt+Q handler is exercised through PID-bound WM_HOTKEY messages. Hidden/minimized restoration preserves foreground focus, keeps the unpinned style, retains capture exclusion, restores the real WGC gate and never clears F8 masking. Any required preflight is queued after restoration. Physical shortcut delivery while using another application is not part of these automated message tests.
 - **Native pickers and Settings:** the shipping EXE opens capture-protected file/project pickers, multi-opens actual fixture files and loads a project tree on this host's single display. Battery and unrelated device notifications preserve the dialog; F8 closes it and locks content. Exact manual 37 / 91 pt input and invalid-size rejection with a hidden status bar are tested. The separate synthetic Settings suite covers native scrolling/clipping, focus-into-view handlers, 8-200 pt and 25-400% manual input, inline validation, category-based controls, layout reset and the Display shortcut. Caret-at-end on focus/first click, native subsequent editing, small wheel packets, fractional motion, reversal and edge clamping are covered. Shipping tab-strip checks compare a whole notch with ten and 120 smaller packets on each axis and preserve active-tab visibility. Settings moves existing rows in a deferred native batch instead of refreshing the document/browser workspace for each wheel packet. The removed font slider is absent. These HWND tests do not claim physical touchpad, Tab or pointer delivery.
 - **WGC:** real positive-control capture sees an unprotected marker, then protected capture excludes it while public checkerboard pixels remain visible. Canary PASS on {mirror['monitorCount']} enumerated display, observed {mirror['canaryElapsedMs']} ms. Black/ambiguous/partial/invalid frames fail. Affinity loss, uncovered private popups, state invalidation, UI cancellation and synchronous close during WinRT initialization revoke confidence safely. The tools popup owns WDA 0x11 before it appears; real WGC tests confirm verification stays valid while open and after Esc. Only exact registered public monitor lists use the public-popup exception.
-- **Capture pacing and resources:** Saver/Balanced/Performance target 15/30/60 FPS, with 33/16/8 ms polling and a QPC frame deadline that retains fractional cadence without catch-up bursts. Performance 60 is the default. Changing profiles does not stop projection; the idle safety watchdog uses 250 ms, while the independent 250 ms display-affinity/topology guard remains. Profiles cap application polling/copy/render work, not the Windows WGC producer or website memory. Native timing checks cover the targets, and shipping checks cover local preference V3 persistence with V1/V2 migration. The user reported approximately 60 FPS in Extend before this release; physical two-monitor FPS and latency were not independently measured on this one-monitor host.
+- **Capture pacing and resources:** Saver/Balanced/Performance cap projection processing at 15/30/60 FPS. External-window WGC arrivals wake the UI thread through a coalesced message, with a high-resolution one-shot deadline to retain fractional cadence without catch-up bursts. A 250 ms watchdog still validates safety and drains a pending frame, including static resize recovery. Fresh privacy and source-identity checks precede each presentation. Unsupported event/timer setup retains the 33/16/8 ms polling fallback, also used by screen capture. Performance 60 is the default, and profiles can change during projection. The independent 250 ms display-affinity/topology guard remains. These limits govern application processing, not the Windows WGC producer or website memory, and do not guarantee actual FPS. Shipping checks cover local preference V3 persistence with V1/V2 migration. Physical two-monitor FPS and latency were not independently measured on this one-monitor host.
+- **External Edge measurements:** sequential eight-second samples of an isolated local CSS animation used the production WGC/renderer/full-controller path with test-only primed single-display state. Normal-source throughput was 48.73 to 54.63 FPS with effectively equal host CPU; fullscreen was 48.69 to 52.00 FPS with CPU 5.08 to 4.49 percent of one logical core. Fullscreen p95 frame interval slightly worsened, 32.68 to 33.33 ms, so no general latency or cadence improvement is claimed. A four-second static synthetic source reduced capture timer messages from 256 to 16 and host CPU from 3.51 to 0.78 percent of one core. CPU excludes Edge renderer/GPU processes. The separate 30-second event-controller check presented 1,620 frames without capture/identity errors across normal/fullscreen/normal, continuing for over 20 seconds after restoration. The 24-second per-frame WGC pixel observation recorded {edge['capturedFrames']} frames, {edge['transitionPixelFrames']} transient source frame differing from the synthetic red background, and correct final restored pixels. WGC timestamps can refer to a future compositor refresh; signed timestamp ages are not receiver latency. All reports and fixture binaries are hash-bound. Authenticated Canva/Logiscool and a physical destination remain untested.
 - **Browser verification during projection:** a same-owner/source mounted browser proof preserves the existing capture, destination and projector while presentation stays frozen on its last safe public frame. The positive control and two consecutive excluded frames still run. Canary unmount/destruction and DWM flush precede a compositor QPC timestamp barrier; queued positive/checker frames at or before that barrier cannot reach output. Focused native-state and frame-timestamp regressions cover preservation, cancellation, no automatic resurrection and stale-frame rejection. Failed/unsafe proofs still stop and lock output. The actual browser WGC proof is exercised on this host; the complete simultaneous browser-plus-physical-projector sequence remains unverified without a second display.
 - **File icons and screen identity:** Explorer caches its type-icon image list per DPI, with distinct code/language/config/image/PDF/folder icons and matching document-tab icons. Native tests cover image-list reuse/replacement and folder expansion state. Display labels use the Windows display number, primary role and the current window's monitor, retaining distinct source/destination defaults even at equal resolutions. Single-monitor live identity is tested; the physical dual-monitor label mapping still needs receiver-side observation.
 - **Optional browser:** the shipping EXE starts with browsing off and creates no web profile until explicit enable. The actual WebView2 SVG marker passes positive and excluded WGC capture; native black backing cannot satisfy its positive test. Local HTTP fixtures exercise navigation, Back/Forward/Reload, popup/script/credential-dialog suppression, geolocation denial, F8, actual background suspension/resume, process exit on disable, pending-enable cancellation, separate-profile cookies, restart-default-off and offline readers without the loader. Input checks cover domains, URLs, localhost ports, Vietnamese/emoji UTF-8 queries and unsafe-scheme rejection. Shipping checks observe explicit address-bar Vietnamese Google search and public HTTPS navigation. A separate synthetic New Tab DOM/render fixture covers add/edit/remove, persistence, unsafe URL rejection and VI/EN previews; its simulated gate is not privacy proof. Cold start plus browser canary on this host was {browser['metrics']['coldStartAndCanaryMs']} ms. Public ChatGPT HTTPS load observed: {browser['metrics'].get('chatgptPublicHttpsLoaded',False)}; public Google search HTTPS load observed: {browser['metrics'].get('googleSearchPublicHttpsLoaded',False)}. Authenticated ChatGPT messages, third-party OAuth, client certificates and clean-machine missing-runtime behavior are not verified. User web data and raw profiles are excluded from exported evidence and Git.
