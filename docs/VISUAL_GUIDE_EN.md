@@ -1,5 +1,7 @@
 # QuietShare - Illustrated step-by-step guide (English)
 
+Current app: QuietShare 0.26.0. The screenshots below remain the historical 0.25.0 edition. For the new update button and fullscreen recovery, read the [current user guide](USER_GUIDE.md).
+
 > **Screenshot version:** QuietShare 0.25.0, real local UI test captures dated November 22, 2026. **Numbered red outlines** were added to point out controls. Locations may change with display scale, window size, language or release. The screenshots are not synthetic mockups.
 
 **Jump to:** [Install](#1-download-and-install) · [Home and files](#2-home-and-opening-content) · [Script](#4-write-a-script-and-auto-scroll) · [PDF](#5-view-and-search-pdfs) · [Mirror](#8-safe-smart-mirror-projection) · [Recording](#9-record-and-transcribe-meetings)

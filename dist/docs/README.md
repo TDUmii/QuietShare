@@ -13,6 +13,10 @@ Both volumes cover installation, daily use, sharing workflows and every projecti
 
 Cả hai quyển đều hướng dẫn cài đặt, sử dụng hằng ngày, các cách chia sẻ và toàn bộ mã lỗi trình chiếu.
 
+Current manuals cover v0.26.0, including fullscreen window recovery and in-app updates. Illustrated screenshots retain their dated v0.25.0 edition.
+
+Hướng dẫn hiện tại dành cho v0.26.0, có phục hồi cửa sổ toàn màn hình và cập nhật trong ứng dụng. Ảnh minh họa giữ ấn bản v0.25.0 đã ghi ngày.
+
 | Guide | Hướng dẫn |
 |---|---|
 | [User guide](USER_GUIDE.md) | Cài đặt, đọc/sửa file, theme, trình duyệt và phím tắt |

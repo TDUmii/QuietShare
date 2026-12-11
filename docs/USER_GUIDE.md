@@ -13,14 +13,18 @@
 1. Download from the [release page](https://github.com/TDUmii/QuietShare/releases/latest).
 2. Run **QuietShare-Setup.exe** for a per-user installation without administrator access. The installer supports English and Vietnamese.
 3. For portable use, extract the complete ZIP. Keep Scintilla.dll, Lexilla.dll, pdfium.dll and WebView2Loader.dll beside QuietShare.exe.
-4. Close the app before updating. Upgrading or uninstalling preserves saved scripts.
+4. On v0.26.0 and later, use **Check for updates** on Home or **Settings > Data**. Select **Update to v...** to download, then **Install update** to close and reopen QuietShare. Save changes and stop recording when prompted. Installed and portable copies update in place and preserve saved scripts and settings.
 
 **Tiếng Việt**
 
 1. Tải từ [trang phát hành](https://github.com/TDUmii/QuietShare/releases/latest).
 2. Chạy **QuietShare-Setup.exe** để cài cho tài khoản hiện tại, không cần quyền quản trị. Bộ cài có tiếng Anh và tiếng Việt.
 3. Nếu dùng portable, giải nén toàn bộ ZIP. Giữ Scintilla.dll, Lexilla.dll, pdfium.dll và WebView2Loader.dll cạnh QuietShare.exe.
-4. Đóng ứng dụng trước khi nâng cấp. Nâng cấp hoặc gỡ cài đặt vẫn giữ lời nhắc đã lưu.
+4. Từ v0.26.0, dùng **Kiểm tra cập nhật** trên Trang chủ hoặc **Cài đặt > Dữ liệu**. Chọn **Cập nhật v...** để tải, rồi **Cài bản cập nhật** để đóng và mở lại QuietShare. Lưu thay đổi và dừng ghi âm khi được yêu cầu. Bản cài và portable đều được cập nhật tại chỗ, giữ lời nhắc và cài đặt.
+
+QuietShare checks GitHub about 8 seconds after launch and every 6 hours. A new release changes the window title and draws taskbar attention without interrupting your presentation. Downloads use direct HTTPS, bypass browser download managers such as IDM, and require a matching SHA-256 release-asset digest. Nothing installs until you select **Install update**. v0.25.0 needs a one-time installation of v0.26.0 or extraction of its full portable ZIP to gain this feature.
+
+QuietShare kiểm tra GitHub khoảng 8 giây sau khi mở và mỗi 6 giờ. Khi có bản mới, tiêu đề cửa sổ đổi và taskbar báo chú ý, không chèn hộp thoại vào buổi chiếu. File được tải trực tiếp qua HTTPS, không đi qua trình tải của browser như IDM, và phải khớp SHA-256 của tài sản phát hành. Chỉ cài khi bạn bấm **Cài bản cập nhật**. Bản v0.25.0 cần cài v0.26.0 hoặc giải nén đầy đủ ZIP portable một lần để có tính năng này.
 
 ## Files and projects / File và dự án
 
@@ -160,6 +164,12 @@ Cập nhật trạng thái web liên tục được gom lại. Web ẩn không d
 To release more RAM, choose **Browser > overflow > Deep sleep background tabs** and confirm. Save unsent forms first. Eligible background controllers close, while tab addresses/titles/zoom stay in this session. Audible or microphone/camera tabs are retained. Reopening reloads the page and runs fresh verification. Form contents, scroll and navigation history may be lost.
 
 Muốn giải phóng thêm RAM, chọn **Trình duyệt > menu thêm > Cho tab nền nghỉ sâu** rồi xác nhận. Lưu ô nhập chưa gửi trước. Phần chạy của tab nền đủ điều kiện được đóng, địa chỉ/tên/zoom vẫn giữ trong phiên. Tab phát âm thanh hoặc được cấp micro/camera được giữ. Mở lại sẽ tải trang và xác minh mới. Nội dung ô nhập, vị trí cuộn và lịch sử điều hướng có thể mất.
+
+## Fullscreen window sharing / Chia sẻ cửa sổ toàn màn hình
+
+Select **Presentation > Choose source > Window** for Edge or another external application. The selected window's active content is shared. **Web tab** pins only a QuietShare browser tab. v0.26.0 recovers brief fullscreen capture interruptions on the same window with a possible short pause or blank frame, without switching to whole-screen capture. Minimize, close, a replacement window or a failed protection check can still stop output. If Canva opens another presentation window, use **Change source** and confirm it. Recheck the preview and the actual audience display.
+
+Chọn **Trình chiếu > Chọn nguồn > Ứng dụng** với Edge hoặc ứng dụng bên ngoài. Luồng chia sẻ lấy nội dung đang hiện trong cửa sổ đã chọn. **Tab web** chỉ ghim tab trình duyệt QuietShare. v0.26.0 phục hồi gián đoạn capture ngắn khi toàn màn hình trên cùng cửa sổ, có thể tạm đứng hoặc trống hình và không chuyển sang thu toàn màn hình. Thu nhỏ, đóng, thay cửa sổ hoặc lỗi bảo vệ vẫn có thể dừng đầu ra. Nếu Canva mở cửa sổ trình chiếu khác, dùng **Đổi nguồn** và xác nhận cửa sổ mới. Kiểm tra lại xem trước và màn người xem.
 
 ## Meeting notebook / Sổ ghi chép cuộc họp
 

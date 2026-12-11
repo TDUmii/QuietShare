@@ -14,13 +14,13 @@ $env:PATH = $CompilerRoot + ';' + $env:PATH
 Push-Location $projectRoot
 try {
     & $compiler '-std=c++17' '-O2' '-static' '-municode' '-DUNICODE' '-D_UNICODE' '-D_WIN32_WINNT=0x0A00' `
-        'tests/projection_notice_regression.cpp' 'src/Browser.cpp' 'src/Privacy.cpp' 'src/Content.cpp' `
+        'tests/projection_notice_regression.cpp' 'src/Browser.cpp' 'src/Updater.cpp' 'src/Privacy.cpp' 'src/Content.cpp' `
         'src/Documents.cpp' 'src/DocumentBar.cpp' 'src/DocumentHost.cpp' 'src/Viewers.cpp' 'src/Mirror.cpp' 'src/MeetingRecorder.cpp' 'src/MeetingTranscriber.cpp' 'src/SpeechRuntime.cpp' `
         '-Ivendor/webview2/build/native/include' '-Ivendor/viewers/scintilla/include' `
         '-Ivendor/viewers/lexilla/include' '-Ivendor/viewers/pdfium/include' `
         '-o' (Join-Path $output 'projection-notice-regression.exe') `
         '-lcomctl32' '-ldwmapi' '-lcrypt32' '-lshell32' '-luser32' '-lgdi32' '-luxtheme' '-lcomdlg32' `
-        '-lwindowscodecs' '-lole32' '-luuid' '-lmsimg32' '-lgdiplus' '-ld3d11' '-ldxgi' '-lruntimeobject' '-lsapi'
+        '-lwindowscodecs' '-lole32' '-luuid' '-lmsimg32' '-lgdiplus' '-ld3d11' '-ldxgi' '-lruntimeobject' '-lsapi' '-lwinhttp' '-ladvapi32'
     if ($LASTEXITCODE) { throw 'Projection notice regression compilation failed.' }
     & (Join-Path $output 'projection-notice-regression.exe') | Out-File -LiteralPath (Join-Path $output 'projection-notice-regression.json') -Encoding ascii
     if ($LASTEXITCODE) { throw 'Projection notice regression failed.' }

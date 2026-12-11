@@ -14,7 +14,7 @@ A Windows companion for scripts, documents and web browsing. Smart Mirror sends 
 
 ![QuietShare Home / Trang chủ QuietShare](docs/quietshare-home.png)
 
-**v0.25.0** adds Screen, Window and Web tab sharing. / **v0.25.0** thêm chia sẻ màn hình, cửa sổ ứng dụng và tab web.
+**v0.26.0:** fullscreen window recovery and in-app updates. / Phục hồi cửa sổ toàn màn hình, cập nhật trong ứng dụng.
 
 ## 🚀 Get started / Bắt đầu
 
@@ -52,6 +52,10 @@ A Windows companion for scripts, documents and web browsing. Smart Mirror sends 
 
   **Tab gọn:** bật riêng Tab 1, Tab 2 cho tài liệu và Trình duyệt. Di chuột để xem đầy đủ.
 
+
+- **Updates:** Home or **Settings > Data** checks, announces and downloads new releases.
+
+  **Cập nhật:** Trang chủ hoặc **Cài đặt > Dữ liệu** kiểm tra, báo và tải bản mới.
 
 ## 📊 Project Status / Tình trạng dự án
 

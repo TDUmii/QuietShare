@@ -9,6 +9,7 @@ if (!$CompilerRoot) {
 $previousPath = $env:PATH
 $env:PATH = $CompilerRoot + ';' + $env:PATH
 try {
+& (Join-Path $PSScriptRoot 'run-updater.ps1') -CompilerRoot $CompilerRoot -Live
 & (Join-Path $PSScriptRoot 'run-preferences.ps1') -CompilerRoot $CompilerRoot
 & (Join-Path $PSScriptRoot 'run-workspace.ps1') -CompilerRoot $CompilerRoot
 & (Join-Path $PSScriptRoot 'run-workspace-profiles.ps1') -CompilerRoot $CompilerRoot
@@ -51,6 +52,8 @@ if ($LASTEXITCODE) { throw 'Browser resource / bounded UI regression failed.' }
 python -B (Join-Path $PSScriptRoot 'browser_scrolling_integration.py')
 if ($LASTEXITCODE) { throw 'Browser scrolling / unresponsive renderer recovery failed.' }
 & (Join-Path $PSScriptRoot 'run-installer-smoke.ps1')
+python -B (Join-Path $PSScriptRoot 'update_handoff_integration.py')
+if ($LASTEXITCODE) { throw 'In-place update / parent wait / restart / draft preservation failed.' }
 python -B (Join-Path $PSScriptRoot 'docs_regression.py')
 if ($LASTEXITCODE) { throw 'Documentation regression failed.' }
 python -B (Join-Path $PSScriptRoot 'manuals_regression.py')

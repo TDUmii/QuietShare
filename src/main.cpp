@@ -30,6 +30,7 @@
 #include "SpeechRuntime.h"
 #include "CustomTheme.h"
 #include "Version.h"
+#include "Updater.h"
 #include "DiagnosticHistory.h"
 #include "Preferences.h"
 #include <algorithm>
@@ -112,6 +113,12 @@ constexpr int SETTINGS_MEETING=345,SETTINGS_DATA=346,SETTINGS_CATEGORY=347,SETTI
 constexpr int SHARE_DISPLAY=381, SHARE_WINDOW=382, SHARE_TAB=383, SHARE_LIST=384,
               SHARE_CONFIRM=385, SHARE_CANCEL=386, SHARE_REFRESH=387, SHARE_HINT=388,
               SHARE_CURRENT_TAB=389;
+constexpr int SOFTWARE_UPDATE=390, SOFTWARE_UPDATE_STATUS=391;
+constexpr UINT UpdateChangedMessage=WM_APP+60;
+constexpr UINT_PTR UPDATE_TIMER=10;
+constexpr UINT UPDATE_INTERVAL=6*60*60*1000;
+Updater softwareUpdater;
+bool installUpdateOnClose=false,updateNoticeShown=false;
 const int SettingsCategoryIds[]={SETTINGS_APPEARANCE,SETTINGS_READING,SETTINGS_WORKSPACE,SETTINGS_PROJECTION,SETTINGS_KEYS,SETTINGS_BROWSER,SETTINGS_MEETING,SETTINGS_DATA};
 const int SettingsCategoryOrder[]={0,1,3,5,6,2,4,7};
 const wchar_t* SettingsCategoryVi[]={L"Giao diện",L"Đọc & tệp",L"Bố cục",L"Trình chiếu",L"Phím tắt",L"Trình duyệt",L"Cuộc họp",L"Dữ liệu"};
@@ -150,7 +157,7 @@ RECT previewBounds{},projectionStatusBounds{},projectionStepsBounds{};
 size_t recentOffset=0;
 int recentRows=3;
 RECT homeRecentRect{},homeProtectionRect{};
-int homeRowHeight=56;bool homeCompact=false;
+int homeRowHeight=56;bool homeCompact=false,homeRecentVisible=true;
 bool closeConfirmation=false;
 
 std::wstring sizeError;
@@ -273,10 +280,46 @@ const wchar_t *T(const wchar_t *vietnamese, const wchar_t *englishText)
     return english ? englishText : vietnamese;
 }
 
+std::wstring SoftwareUpdateLabel(const UpdateSnapshot& state)
+{
+    switch(state.state){
+    case UpdateState::Checking:return T(L"Đang kiểm tra...",L"Checking...");
+    case UpdateState::Current:return T(L"Đã là bản mới nhất",L"Up to date");
+    case UpdateState::Available:return T(L"Cập nhật v",L"Update to v")+state.version;
+    case UpdateState::Downloading:return T(L"Đang tải",L"Downloading")+std::wstring(state.total?
+        L" "+std::to_wstring(state.downloaded*100/state.total)+L"%":L"...");
+    case UpdateState::Ready:return T(L"Cài bản cập nhật",L"Install update");
+    case UpdateState::Error:return T(L"Thử kiểm tra lại",L"Check again");
+    default:return T(L"Kiểm tra cập nhật",L"Check for updates");
+    }
+}
+std::wstring SoftwareUpdateStatus(const UpdateSnapshot& state)
+{
+    switch(state.state){
+    case UpdateState::Checking:return T(L"Đang tìm bản mới trên GitHub.",L"Checking GitHub for a new release.");
+    case UpdateState::Current:return T(L"QuietShare v",L"QuietShare v")+std::wstring(QUIETSHARE_VERSION_WIDE)+T(L" là bản mới nhất.",L" is up to date.");
+    case UpdateState::Available:return T(L"Có bản mới. Bấm cập nhật để tải trực tiếp.",L"A new release is available. Select Update to download.");
+    case UpdateState::Downloading:return T(L"Đang tải trực tiếp và kiểm tra SHA-256.",L"Downloading directly and verifying SHA-256.");
+    case UpdateState::Ready:return T(L"Đã tải và xác minh. Bấm cài để đóng rồi mở lại QuietShare.",L"Download verified. Install to close and reopen QuietShare.");
+    case UpdateState::Error:return T(L"Chưa cập nhật được: ",L"Update unavailable: ")+state.error;
+    default:return T(L"Tự kiểm tra khi mở và mỗi 6 giờ. Chỉ cài khi bạn bấm.",L"Checks at startup and every 6 hours. Installs when you choose.");
+    }
+}
+void RefreshSoftwareUpdate()
+{
+    const auto state=softwareUpdater.Snapshot();
+    const auto label=SoftwareUpdateLabel(state),status=SoftwareUpdateStatus(state);
+    SetWindowTextW(GetDlgItem(window,SOFTWARE_UPDATE),label.c_str());
+    SetWindowTextW(GetDlgItem(window,SOFTWARE_UPDATE_STATUS),status.c_str());
+    EnableWindow(GetDlgItem(window,SOFTWARE_UPDATE),!shuttingDown&&state.state!=UpdateState::Checking&&state.state!=UpdateState::Downloading);
+}
+
 void UpdateProjectionNoticeCaption()
 {
+    const auto state=softwareUpdater.Snapshot().state;
     if(window&&IsWindow(window))SetWindowTextW(window,projectionStoppedNotice?
-        T(L"QuietShare - Trình chiếu đã dừng",L"QuietShare - Projection stopped"):L"QuietShare");
+        T(L"QuietShare - Trình chiếu đã dừng",L"QuietShare - Projection stopped"):
+        state==UpdateState::Available||state==UpdateState::Ready?T(L"QuietShare - Có bản cập nhật",L"QuietShare - Update available"):L"QuietShare");
 }
 void UpdateProjectionStopButton()
 {
@@ -879,6 +922,7 @@ void UpdateQuickActions()
 }
 void UpdateButtons()
 {
+    RefreshSoftwareUpdate();
     CollectDiagnosticErrors();
     EnableWindow(GetDlgItem(window,DIAGNOSTICS_FOLDER),!Blocked());
     EnableWindow(GetDlgItem(window,BROWSER_SLEEP),!Blocked()&&browser.ControllerCount()>1&&!browser.PendingTabCount());
@@ -1294,15 +1338,22 @@ void Layout()
         const int openWidth=homeCompact?116:128,projectWidth=homeCompact?132:144;
         move(OPEN_DROP,contentLeft,actionTop,openWidth,actionHeight);
         move(OPEN_FOLDER,contentLeft+openWidth+10,actionTop,projectWidth,actionHeight);
-        const int recentTop=homeCompact?124:184;
-        const int protectionTop=std::max(recentTop+44,bottom-(homeCompact?80:94));
+        const int updateTop=actionTop+actionHeight+8,updateWidth=std::min(240,homeWidth);
+        move(SOFTWARE_UPDATE,contentLeft,updateTop,updateWidth,30);
+        if(homeWidth-updateWidth>=184)move(SOFTWARE_UPDATE_STATUS,contentLeft+updateWidth+12,updateTop,
+            homeWidth-updateWidth-12,34);
+        const int recentTop=homeCompact?166:226;
+        homeRecentVisible=!homeCompact||bottom>=recentTop+124;
+        const int protectionTop=homeRecentVisible?std::max(recentTop+44,bottom-(homeCompact?80:94)):bottom-80;
         homeProtectionRect={S(contentLeft),S(protectionTop+24),S(contentRight),S(bottom-4)};
         homeRecentRect={S(contentLeft),S(recentTop),S(contentRight),S(std::max(recentTop,protectionTop-16))};
         recentRows=std::clamp(MulDiv(homeRecentRect.bottom-homeRecentRect.top,96,dpi)/homeRowHeight,0,6);
         for(int i=0;i<6;++i)SetWindowTextW(GetDlgItem(window,RECENT_FIRST+i*3),L"");
         if(recentOffset>=recentWorkspace.entries.size())recentOffset=0;
-        move(RECENT_CLEAR,contentRight-88,recentTop-30,88,24);
-        move(RECENT_PREV,contentRight-156,recentTop-30,28,24);move(RECENT_NEXT,contentRight-124,recentTop-30,28,24);
+        if(homeRecentVisible){
+            move(RECENT_CLEAR,contentRight-88,recentTop-30,88,24);
+            move(RECENT_PREV,contentRight-156,recentTop-30,28,24);move(RECENT_NEXT,contentRight-124,recentTop-30,28,24);
+        }
         EnableWindow(GetDlgItem(window,RECENT_PREV),!Blocked()&&recentOffset>0);
         EnableWindow(GetDlgItem(window,RECENT_NEXT),!Blocked()&&recentRows>0&&recentOffset+recentRows<recentWorkspace.entries.size());
         EnableWindow(GetDlgItem(window,RECENT_CLEAR),!Blocked()&&!recentWorkspace.entries.empty());
@@ -1451,7 +1502,10 @@ void Layout()
             L"Camera and microphone are off by default. When enabled, eligible HTTPS pages may use them, subject to Windows permissions. Turning access off stops active streams and may reload a tab."),
             {S(left),S(y),S(right),S(y+104)},false});y+=112;
         }
-        if(settingsCategory==7){heading(L"Dữ liệu trên máy",L"Local data");
+        if(settingsCategory==7){heading(L"Cập nhật QuietShare",L"QuietShare updates");
+        row(L"Phiên bản " QUIETSHARE_VERSION_WIDE,L"Version " QUIETSHARE_VERSION_WIDE,SOFTWARE_UPDATE,std::min(240,right-left));
+        settingsLines.push_back({SoftwareUpdateStatus(softwareUpdater.Snapshot()),{S(left),S(y),S(right),S(y+80)},false});y+=92;
+        heading(L"Dữ liệu trên máy",L"Local data");
         row(L"Báo cáo hỗ trợ",L"Support report",DIAGNOSTICS_OPEN,200);
         row(L"Thư mục xuất",L"Export folder",DIAGNOSTICS_FOLDER,220);
             row(L"Lịch sử gần đây",L"Recent history",RECENT_CLEAR,std::min(180,right-left));
@@ -3009,6 +3063,7 @@ void Paint(HDC dc)
             Blocked()?browserPrivacyHint.c_str():browser.Status(english).c_str());
     }
     else if(page==Page::Home) {
+        if(homeRecentVisible){
         DrawTextAt(dc,T(L"Gần đây",L"Recent"),{S(contentLeft),homeRecentRect.top-S(32),S(contentRight-164),homeRecentRect.top-S(8)},TEXT,uiFont);
         if(!Blocked())for(int i=1;i<recentRows&&recentOffset+i<recentWorkspace.entries.size();++i){
             RECT separator{homeRecentRect.left,homeRecentRect.top+S(i*homeRowHeight),homeRecentRect.right,homeRecentRect.top+S(i*homeRowHeight)+1};
@@ -3019,6 +3074,7 @@ void Paint(HDC dc)
                 !recentRows?T(L"Tăng chiều cao cửa sổ để xem lịch sử.",L"Increase window height to view history."):
                 T(L"Chưa có file hay dự án gần đây.",L"No recent files or projects yet.");
             RECT empty=homeRecentRect;InflateRect(&empty,0,-S(8));DrawTextAt(dc,hint,empty,MUTED,uiFont,DT_LEFT|DT_VCENTER|DT_SINGLELINE|DT_END_ELLIPSIS);
+        }
         }
         const int protectionTop=MulDiv(homeProtectionRect.top,96,dpi)-24;
         RECT separator{homeProtectionRect.left,S(protectionTop-8),homeProtectionRect.right,S(protectionTop-8)+1};
@@ -4305,7 +4361,7 @@ LRESULT CALLBACK Proc(HWND h, UINT message, WPARAM wp, LPARAM lp)
             {MEETING_OUTPUT,L"Kiểu xuất cuộc họp"},{MEETING_DIRECTORY,L"Thư mục lưu cuộc họp"},
             {MEETING_IMPORT,L"Nhập transcript nền tảng"},{CUSTOM_BACKGROUND,L"Màu nền theme"},
             {CUSTOM_PANEL,L"Màu bảng theme"},{CUSTOM_TEXT,L"Màu chữ theme"},{CUSTOM_ACCENT,L"Màu nhấn theme"},
-            {CUSTOM_RESET,L"Khôi phục màu theme"},{THEME_TOGGLE,L"Đổi sáng / tối"}});
+            {CUSTOM_RESET,L"Khôi phục màu theme"},{THEME_TOGGLE,L"Đổi sáng / tối"},{SOFTWARE_UPDATE,L"Kiểm tra cập nhật"}});
         for(int i=0;i<6;++i){labels.push_back({RECENT_FIRST+i*3,L"Mở lại"});labels.push_back({RECENT_FIRST+i*3+1,L"Ghim / bỏ ghim"});labels.push_back({RECENT_FIRST+i*3+2,L"Xóa khỏi lịch sử"});}
         for (const auto &label : labels)
         {
@@ -4395,6 +4451,8 @@ LRESULT CALLBACK Proc(HWND h, UINT message, WPARAM wp, LPARAM lp)
         buttons.push_back(projectionStatus);
         for(int id:{WORKSPACE_STATUS,QUICK_LABEL,SET_LABEL})buttons.push_back(CreateWindowExW(0,L"STATIC",L"",WS_CHILD|WS_CLIPSIBLINGS|(id==WORKSPACE_STATUS?SS_LEFT:SS_LEFT|SS_CENTERIMAGE),0,0,0,0,h,(HMENU)(INT_PTR)id,instance,nullptr));
         for(HWND child:{quickInput,quickList,setName})SetWindowTheme(child,theme.dark?L"DarkMode_Explorer":L"Explorer",nullptr);
+        buttons.push_back(CreateWindowExW(0,L"STATIC",L"",WS_CHILD|WS_CLIPSIBLINGS|SS_LEFT,
+            0,0,0,0,h,(HMENU)SOFTWARE_UPDATE_STATUS,instance,nullptr));
         webAddress=CreateWindowExW(0,L"EDIT",L"",WS_CHILD|WS_TABSTOP|WS_CLIPSIBLINGS|ES_AUTOHSCROLL|ES_MULTILINE,0,0,0,0,h,(HMENU)WEB_ADDRESS,instance,nullptr);
         SendMessageW(webAddress,EM_SETLIMITTEXT,4096,0);SetWindowTheme(webAddress,theme.dark?L"DarkMode_Explorer":L"Explorer",nullptr);
         SetWindowSubclass(webAddress,AddressInputProc,1,0);
@@ -4449,6 +4507,7 @@ LRESULT CALLBACK Proc(HWND h, UINT message, WPARAM wp, LPARAM lp)
             ApplyWindowAppearance();
             UpdateButtons();
             SetTimer(h, PRIVACY_TIMER, 250, nullptr);
+            SetTimer(h,UPDATE_TIMER,8000,nullptr);
             UpdateMirrorTimer();
         }
         else
@@ -4460,6 +4519,16 @@ LRESULT CALLBACK Proc(HWND h, UINT message, WPARAM wp, LPARAM lp)
                 qaContent = TextOf(editor);
             }
         }
+        return 0;
+    }
+    case UpdateChangedMessage: {
+        if(shuttingDown)return 0;
+        const auto state=softwareUpdater.Snapshot();
+        RefreshSoftwareUpdate();UpdateProjectionNoticeCaption();
+        if(!qa&&!updateNoticeShown&&state.state==UpdateState::Available){
+            updateNoticeShown=true;FLASHWINFO flash{sizeof(flash),h,FLASHW_TRAY,3,0};FlashWindowEx(&flash);
+        }
+        if(page==Page::Home||(page==Page::Settings&&settingsCategory==7))Layout();
         return 0;
     }
     case BrowserProbeMessage: {
@@ -4815,7 +4884,7 @@ LRESULT CALLBACK Proc(HWND h, UINT message, WPARAM wp, LPARAM lp)
     case WM_CTLCOLORLISTBOX:
     case WM_CTLCOLORSTATIC:
         if(GetDlgCtrlID((HWND)lp)==SHARE_HINT||GetDlgCtrlID((HWND)lp)==PROJECTION_STATUS||GetDlgCtrlID((HWND)lp)==WORKSPACE_STATUS||GetDlgCtrlID((HWND)lp)==QUICK_LABEL||GetDlgCtrlID((HWND)lp)==SET_LABEL||GetDlgCtrlID((HWND)lp)==MEETING_STATUS||GetDlgCtrlID((HWND)lp)==SPEAKER_LABEL||GetDlgCtrlID((HWND)lp)==TIME_LABEL){SetBkColor((HDC)wp,BG);SetTextColor((HDC)wp,MUTED);return (LRESULT)bgBrush;}
-        if((HWND)lp==homeVersion){SetBkColor((HDC)wp,page==Page::Home?HOME_BG:BG);SetTextColor((HDC)wp,MUTED);return (LRESULT)bgBrush;}
+        if((HWND)lp==homeVersion||GetDlgCtrlID((HWND)lp)==SOFTWARE_UPDATE_STATUS){SetBkColor((HDC)wp,page==Page::Home?HOME_BG:BG);SetTextColor((HDC)wp,MUTED);return (LRESULT)bgBrush;}
         if((HWND)lp==sizeInput||(HWND)lp==opacityInput||(HWND)lp==iconSizeInput){
             SetBkColor((HDC)wp,ELEVATED);SetTextColor((HDC)wp,TEXT);return (LRESULT)numberBrush;
         }
@@ -4895,6 +4964,19 @@ LRESULT CALLBACK Proc(HWND h, UINT message, WPARAM wp, LPARAM lp)
         }
         switch (LOWORD(wp))
         {
+        case SOFTWARE_UPDATE:{
+            const auto state=softwareUpdater.Snapshot();
+            if(state.state==UpdateState::Available)softwareUpdater.Download(h,UpdateChangedMessage);
+            else if(state.state==UpdateState::Ready){
+                if(meetingRecorder.Running()||meetingTranscriber.Running()||speechInstaller.Running()){
+                    MessageBoxW(h,T(L"Hãy dừng ghi âm và chờ xử lý xong trước khi cài bản cập nhật.",
+                        L"Stop recording and wait for processing to finish before installing the update."),L"QuietShare",MB_OK|MB_ICONINFORMATION);break;
+                }
+                installUpdateOnClose=true;SendMessageW(h,WM_CLOSE,0,0);
+            }else if(state.state!=UpdateState::Checking&&state.state!=UpdateState::Downloading)
+                softwareUpdater.Check(h,UpdateChangedMessage);
+            if(IsWindow(h)){RefreshSoftwareUpdate();Layout();}return 0;
+        }
         case PROFILE_SELECT:{RECT anchor{};GetWindowRect(GetDlgItem(window,PROFILE_SELECT),&anchor);ToolMenu menu;std::vector<ToolMenuItem> entries;
             for(int i=0;i<3;++i)entries.push_back({i+1,ProfileName(i),true,0xeb51,selectedProfile==i});
             const int chosen=menu.Show(window,anchor,dpi,uiFont,std::move(entries));if(chosen){selectedProfile=chosen-1;preferenceError.clear();Layout();}break;}
@@ -5220,7 +5302,14 @@ LRESULT CALLBACK Proc(HWND h, UINT message, WPARAM wp, LPARAM lp)
         Layout();
         return 0;
     case WM_TIMER:
-        if(wp==BROWSER_UI_TIMER){
+        if(wp==UPDATE_TIMER){
+            SetTimer(h,UPDATE_TIMER,UPDATE_INTERVAL,nullptr);
+            const auto state=softwareUpdater.Snapshot().state;
+            if(!qa&&!shuttingDown&&state!=UpdateState::Available&&state!=UpdateState::Ready&&
+                state!=UpdateState::Downloading&&state!=UpdateState::Checking)
+                softwareUpdater.Check(h,UpdateChangedMessage);
+        }
+        else if(wp==BROWSER_UI_TIMER){
             KillTimer(h,BROWSER_UI_TIMER);browserUiPending=false;
             const bool layout=std::exchange(browserUiNeedsLayout,false);
             if(browserUiGeneration==browser.Generation()&&CanRefreshBrowserUi(layout)){
@@ -5281,7 +5370,8 @@ LRESULT CALLBACK Proc(HWND h, UINT message, WPARAM wp, LPARAM lp)
         else if (wp == QA_TIMER && qa)
             QaTick();
         return 0;
-    case WM_CLOSE:
+    case WM_CLOSE: {
+        const bool installUpdate=std::exchange(installUpdateOnClose,false);
         if(!qa&&!SaveMeeting()){OpenMeeting();return 0;}
         SaveReadingTools();
         if(!qa&&!ConfirmFiles())return 0;
@@ -5300,10 +5390,18 @@ LRESULT CALLBACK Proc(HWND h, UINT message, WPARAM wp, LPARAM lp)
                         L"QuietShare", MB_OK | MB_ICONWARNING);
             return 0;
         }
+        if(installUpdate){
+            std::wstring updateError;
+            if(!softwareUpdater.LaunchInstaller(english,updateError)){
+                MessageBoxW(h,(T(L"Chưa mở được trình cập nhật: ",L"Could not start the updater: ")+updateError).c_str(),L"QuietShare",MB_OK|MB_ICONWARNING);return 0;
+            }
+        }
         shuttingDown=true;DestroyWindow(h);
         return 0;
+    }
     case WM_DESTROY:
         shuttingDown=true;
+        KillTimer(h,UPDATE_TIMER);softwareUpdater.Shutdown();
         ResetTabProjection();
         browser.Disable();
         KillTimer(h, MEETING_TIMER);

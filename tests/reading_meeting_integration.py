@@ -27,6 +27,14 @@ def main():
     def ctl(n):return U.GetDlgItem(window,n)
     def text(n,value):check('owned edit accepts synthetic text',api.native.set_control_text(ctl(n),value))
     def query(n):return send(window,api.QUERY,n)
+    def exported_contains(folder,pattern,*snippets):
+        def ready():
+            for path in folder.glob(pattern):
+                try: content=path.read_text(encoding='utf-8')
+                except OSError: continue # The native writer may still own its exclusive handle.
+                if all(text in content for text in snippets):return True
+            return False
+        return api.wait_for(ready,5)
     def shortcut(key,receiver,posted=False):
         own=api.KERNEL32.GetCurrentThreadId();target=U.GetWindowThreadProcessId(window,None)
         message=api.wintypes.MSG();U.PeekMessageW(api.ctypes.byref(message),None,0,0,0)
@@ -110,10 +118,10 @@ def main():
         cmd(339);check('decisions filter returns marked outcome',send(ctl(320),0x18B)==1);cmd(339);check('actions filter returns marked task',send(ctl(320),0x18B)==1);cmd(339)
         text(324,'00:00:01.000');cmd(325);check('bad timing has a specific code','QS-N002' in api.native.control_text(ctl(332)));text(324,'00:00:06.000');cmd(325)
         menu(328,0);folder=profile/'QuietShare/Meetings'
-        check('TXT export is visible on disk with reviewed content',any('An reviewed' in p.read_text(encoding='utf-8') for p in folder.glob('Meeting-notes-*.txt')))
-        menu(328,1);check('VTT export preserves timing and speakers',any('<v An reviewed>' in p.read_text(encoding='utf-8') for p in folder.glob('*.vtt')))
+        check('TXT export is visible on disk with reviewed content',exported_contains(folder,'Meeting-notes-*.txt','An reviewed'))
+        menu(328,1);check('VTT export preserves timing and speakers',exported_contains(folder,'*.vtt','<v An reviewed>'))
         menu(328,4);check('last VTT export opens directly in the real viewer',api.native.control_text(ctl(110)).startswith('WEBVTT'));cmd(313)
-        menu(328,2);check('minutes export contains reviewed actions and decisions',any('An reviewed' in p.read_text(encoding='utf-8') and '- [ ]' in p.read_text(encoding='utf-8') for p in folder.glob('*.md')))
+        menu(328,2);check('minutes export contains reviewed actions and decisions',exported_contains(folder,'*.md','An reviewed','- [ ]'))
         all_meeting=[214,328,332,320,321,322,323,324,325,326,327,333,334,338,339,340,341,342]
         for width,height in ((430,320),(840,560)):
             scale=U.GetDpiForWindow(window)/96;U.SetWindowPos(window,None,0,0,round(width*scale),round(height*scale),0x16)

@@ -8,7 +8,7 @@ import shutil
 import subprocess
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = '0.25.0'
+VERSION = '0.26.0'
 
 def sha256(path):
     return hashlib.sha256((ROOT / path).read_bytes()).hexdigest()
@@ -39,6 +39,9 @@ def main():
     ram_pdf_history = read('ram-pdf-history-integration.json')
     scrolling = read('browser-scrolling-integration.json')
     navigation_picker = read('navigation-picker-integration.json')
+    handoff = read('update-handoff.json')
+    edge = read('qa-edge-fullscreen/edge-wgc-fullscreen.json')
+    edge_binding = read('qa-edge-fullscreen/edge-wgc-source.json')
     documentation = read('docs-regression.json')
     manuals = read('manuals-regression.json')
     scrollbar = read('scrollbar-check.json')
@@ -62,6 +65,10 @@ def main():
     assert ram_pdf_history['exeSha256']==actual_hash and ram_pdf_history['failed']==0 and not ram_pdf_history['failure']
     assert scrolling['exeSha256']==actual_hash and scrolling['failed']==0 and not scrolling['failure']
     assert navigation_picker['exeSha256']==actual_hash and navigation_picker['failed']==0 and not navigation_picker['failure']
+    assert handoff['exeSha256']==actual_hash and handoff['setupSha256']==sha256('dist/QuietShare-Setup.exe') and handoff['failed']==0 and not handoff.get('failure')
+    assert edge['errors']==0 and edge['sameWindow'] and edge['recoveredExpectedPixel'] and edge['capturedFrames']>0
+    for path, expected in edge_binding['sourceSha256'].items():
+        assert sha256(path)==expected, path
     assert documentation['failed']==manuals['failed']==0 and manuals['version']==VERSION
     for path, expected in documentation['sourceSha256'].items():
         assert sha256(path)==expected, path
@@ -99,6 +106,7 @@ def main():
         ('qa-mirror', 'mirror-render-regression', 'mirror_render_regression.cpp'),
         ('qa-mirror-window-guard', 'mirror-window-guard-regression', 'mirror_window_guard_regression.cpp'),
         ('qa-projection-notice', 'projection-notice-regression', 'projection_notice_regression.cpp'),
+        ('qa-updater', 'updater-regression', 'updater_regression.cpp'),
         ('qa-reading-meeting', 'reading-meeting-regression', 'reading_meeting_regression.cpp'),
         ('qa-speech', 'speech-runtime-regression', 'speech_runtime_regression.cpp'),
         ('qa-workspace-profiles','workspace-profiles-regression','workspace_profiles_regression.cpp')):
@@ -129,6 +137,7 @@ def main():
         ('D3D11 production renderer / WARP','qa-mirror/mirror-render-regression.json'),
         ('Source window / geometry / native move and resize guard','qa-mirror-window-guard/mirror-window-guard-regression.json'),
         ('Projection interruption / native shell notice','qa-projection-notice/projection-notice-regression.json'),
+        ('Official update metadata / direct setup download / SHA-256 / cancellation','qa-updater/updater-regression.json'),
         ('Native UI / fixtures / DPAPI / resources','local-qa-report.json'),
         ('Release PE / imports / embedded payloads','release-inventory.json'),
         ('Shipping EXE / script lifecycle','lifecycle-check.json'),
@@ -146,6 +155,7 @@ def main():
         ('Settings categories / encrypted profiles / real browser crash recovery','settings-browser-upgrade.json'),
         ('Busy web feeds / bounded native refresh / hidden reader isolation','browser-resource-regression.json'),
         ('Installer / upgrade / uninstall / rollback','qa-installer-smoke/installer-smoke.json'),
+        ('Real setup CLI / parent wait / in-place restart / unsaved draft preservation','update-handoff.json'),
         ('Bilingual guides / recovery code coverage / source links','docs-regression.json'),
         ('PDF manuals / Unicode / source fingerprints / page structure','manuals-regression.json')]
     suites=[]
@@ -178,6 +188,7 @@ def main():
               'nativeSourceBindings':native_bindings,
               'longSession':{'status':'NOT RUN','reason':'No new physical receiver or long session soak requested; historical v0.9.1 soak is excluded from current release evidence and counts'},
               'sourceWindowGuard':guard,
+              'externalEdgeFullscreen':{'observation':edge,'bindings':edge_binding},
               'optionalSpeech':read('qa-speech/speech-runtime-regression.json'),
               'readingMeetingResources':reading_meeting.get('metrics',{}),
               'listedVideoControllers':controllers,

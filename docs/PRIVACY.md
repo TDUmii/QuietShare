@@ -110,6 +110,12 @@ Kiểm tra WGC trong phiên khỏe mạnh không tự kết thúc phiên.
 - Bản ghi không chứa ảnh màn hình, nội dung file, URL hoặc tên màn hình.
 - Xem lại tệp chẩn đoán trước khi chia sẻ.
 
+## Software update checks / Kiểm tra cập nhật phần mềm
+
+From v0.26.0, QuietShare requests public release metadata from GitHub at startup and every 6 hours. Manual **Check for updates** uses the same endpoint. This sends ordinary HTTPS request information, not notes, document text, browsing URLs or page contents. Downloading and installing require your button selections. The updater downloads the official setup directly, checks its SHA-256 against GitHub release metadata, then waits for QuietShare to close before replacing application files. Installed and portable updates preserve the local user profile.
+
+Từ v0.26.0, QuietShare lấy thông tin phát hành công khai từ GitHub khi mở và mỗi 6 giờ. Nút **Kiểm tra cập nhật** dùng cùng địa chỉ. Yêu cầu gửi thông tin HTTPS thông thường, không gửi lời nhắc, chữ tài liệu, URL đang duyệt hoặc nội dung trang. Bạn chủ động bấm tải và cài. Updater tải bộ cài chính thức trực tiếp, đối chiếu SHA-256 trong dữ liệu GitHub rồi đợi QuietShare đóng trước khi thay tệp ứng dụng. Cập nhật bản cài và portable giữ hồ sơ người dùng cục bộ.
+
 ## Browser permissions / Quyền trình duyệt
 
 - Camera and microphone are off by default.
@@ -137,6 +143,10 @@ Kiểm tra WGC trong phiên khỏe mạnh không tự kết thúc phiên.
 
 - Khung xem trước riêng dùng lại ảnh GPU của luồng chiếu với tối đa 10 FPS. Chế độ Ứng dụng thu hình cửa sổ đã chọn. Chế độ Tab web đọc khung hình từ tab đã xác nhận và giữ chúng trong RAM. Xem trước không tạo nguồn thu riêng hoặc lưu ảnh.
 - Khi ẩn, khung không dựng hình. Dừng chiếu hoặc xác minh mới sẽ xóa hình cũ. Khung không xác minh đầu nhận vật lý hay máy của người dự họp.
+
+Window fullscreen recovery stays attached to the originally confirmed window handle. A brief pause or blank frame during recovery does not grant whole-screen capture. A new presentation window requires explicit source selection, and privacy or display failures still stop output.
+
+Phục hồi toàn màn hình giữ đúng mã cửa sổ đã xác nhận ban đầu. Việc tạm đứng hoặc trống hình khi phục hồi không cho phép thu cả màn hình. Cửa sổ trình chiếu mới cần được chọn nguồn rõ ràng. lỗi riêng tư hoặc màn hình vẫn dừng đầu ra.
 
 ## Reading and meeting data / Dữ liệu đọc và cuộc họp
 

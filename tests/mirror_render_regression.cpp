@@ -35,6 +35,8 @@ struct TimestampFrame final : CaptureFrame
 {
     INT64 timestamp=0;
     HRESULT result=S_OK;
+    Size32 size{};
+    HRESULT sizeResult=E_NOTIMPL;
     HRESULT STDMETHODCALLTYPE QueryInterface(REFIID,void **value) override {if(value)*value=nullptr;return E_NOINTERFACE;}
     ULONG STDMETHODCALLTYPE AddRef() override {return 1;}
     ULONG STDMETHODCALLTYPE Release() override {return 1;}
@@ -43,8 +45,50 @@ struct TimestampFrame final : CaptureFrame
     HRESULT STDMETHODCALLTYPE GetTrustLevel(TrustLevel *) override {return E_NOTIMPL;}
     HRESULT STDMETHODCALLTYPE Surface(IInspectable **) override {return E_NOTIMPL;}
     HRESULT STDMETHODCALLTYPE SystemRelativeTime(INT64 *time) override {*time=timestamp;return result;}
-    HRESULT STDMETHODCALLTYPE ContentSize(Size32 *) override {return E_NOTIMPL;}
+    HRESULT STDMETHODCALLTYPE ContentSize(Size32 *value) override {*value=size;return sizeResult;}
 };
+struct ResizePool final : FramePool
+{
+    CaptureFrame *next=nullptr;
+    unsigned recreates=0;
+    Size32 recreated{};
+    HRESULT STDMETHODCALLTYPE QueryInterface(REFIID,void **value) override {if(value)*value=nullptr;return E_NOINTERFACE;}
+    ULONG STDMETHODCALLTYPE AddRef() override {return 1;}
+    ULONG STDMETHODCALLTYPE Release() override {return 1;}
+    HRESULT STDMETHODCALLTYPE GetIids(ULONG *,IID **) override {return E_NOTIMPL;}
+    HRESULT STDMETHODCALLTYPE GetRuntimeClassName(HSTRING *) override {return E_NOTIMPL;}
+    HRESULT STDMETHODCALLTYPE GetTrustLevel(TrustLevel *) override {return E_NOTIMPL;}
+    HRESULT STDMETHODCALLTYPE Recreate(IInspectable *,INT32,INT32,Size32 size) override {++recreates;recreated=size;return S_OK;}
+    HRESULT STDMETHODCALLTYPE TryGetNextFrame(CaptureFrame **value) override {*value=next;if(next)next->AddRef();next=nullptr;return S_OK;}
+    HRESULT STDMETHODCALLTYPE FrameArrived(IUnknown *,INT64 *) override {return E_NOTIMPL;}
+    HRESULT STDMETHODCALLTYPE RemoveFrameArrived(INT64) override {return E_NOTIMPL;}
+    HRESULT STDMETHODCALLTYPE CreateCaptureSession(CaptureItem *,CaptureSession **) override {return E_NOTIMPL;}
+    HRESULT STDMETHODCALLTYPE DispatcherQueue(IInspectable **) override {return E_NOTIMPL;}
+};
+void CheckResizeFrames()
+{
+    Capture capture;ResizePool pool;TimestampFrame supplied;supplied.timestamp=1;supplied.sizeResult=S_OK;
+    capture.size=capture.poolSize={640,480};*capture.pool.put()=&pool;
+    Com<CaptureFrame> frame;Com<ID3D11Texture2D> texture;
+    for(const Size32 size:{Size32{0,0},Size32{0,480},Size32{640,0}}){
+        supplied.size=size;pool.next=&supplied;
+        Check(capture.Next(frame,texture,0,true)==S_FALSE&&!frame&&!texture&&!pool.recreates&&
+              capture.size.Width==640&&capture.size.Height==480,
+              "fullscreen empty window frame pauses without changing the capture source or pool");
+    }
+    supplied.size={0,0};pool.next=&supplied;
+    Check(FAILED(capture.Next(frame,texture,0,false)),"empty monitor frame still fails closed");
+    frame.reset();supplied.size={-1,480};pool.next=&supplied;
+    Check(FAILED(capture.Next(frame,texture,0,true)),"negative window frame size still fails closed");
+    frame.reset();supplied.size={1920,1080};pool.next=&supplied;
+    Check(capture.Next(frame,texture,0,true)==S_FALSE&&!frame&&!texture&&!pool.recreates&&
+          capture.size.Width==1920&&capture.size.Height==1080,
+          "growing fullscreen dimensions wait for a full-sized buffer without presenting clipped pixels");
+    Check(SUCCEEDED(capture.Next(frame,texture,0,true))&&!frame&&pool.recreates==1&&
+          pool.recreated.Width==1920&&pool.recreated.Height==1080,
+          "fullscreen pool recreation waits until the prior frame has been retired");
+    capture.pool.reset();
+}
 struct TestSession final : CaptureSession
 {
     ULONG releases=0;
@@ -155,6 +199,31 @@ void CheckWindowCapture(HWND output)
         }
     }
     Check(matched,"covering window pixels never replace selected HWND pixels");
+    auto resizeAndRead=[&](int width,int height){
+        SetWindowPos(selected,nullptr,x,y,width,height,SWP_NOZORDER|SWP_NOACTIVATE);UpdateWindow(selected);DwmFlush();
+        const auto stopAt=GetTickCount64()+3000;
+        unsigned available=0,presented=0;HRESULT last=S_OK;
+        while(GetTickCount64()<stopAt){
+            MSG msg{};while(PeekMessageW(&msg,nullptr,0,0,PM_REMOVE)){TranslateMessage(&msg);DispatchMessageW(&msg);}
+            // Recreate needs a fresh compositor commit after a growing source.
+            // Keep the synthetic source painting as a running browser/game does.
+            InvalidateRect(selected,nullptr,TRUE);UpdateWindow(selected);
+            Com<CaptureFrame> frame;Com<ID3D11Texture2D> texture;std::vector<unsigned char> pixels;
+            const auto hr=capture.Next(frame,texture,0,true);
+            last=hr;if(frame&&texture)++available;
+            const bool rendered=SUCCEEDED(hr)&&frame&&texture&&renderer.Present(capture,texture.get());
+            if(rendered)++presented;
+            const bool ok=SUCCEEDED(hr)&&frame&&texture&&capture.size.Width==width&&capture.size.Height==height&&
+                rendered&&ReadBack(capture,renderer,pixels)&&ColorAt(pixels,640,320,240,selectedColor);
+            CloseObject(frame.get());if(FAILED(hr))return false;if(ok)return true;Sleep(15);
+        }
+        std::cerr<<"resize target="<<width<<"x"<<height<<" pool="<<capture.size.Width<<"x"<<capture.size.Height
+                 <<" last="<<std::hex<<last<<std::dec<<" available="<<available<<" presented="<<presented<<'\n';
+        return false;
+    };
+    Check(started&&resizeAndRead(monitor.bounds.right-monitor.bounds.left,monitor.bounds.bottom-monitor.bounds.top),
+          "real WGC window capture survives fullscreen-sized source resize with the same HWND");
+    Check(started&&resizeAndRead(280,168),"real WGC window capture returns from fullscreen size to its original size");
     renderer.Clear();capture.Clear();DestroyWindow(cover);DestroyWindow(selected);
     UnregisterClassW(L"QuietShareSyntheticCaptureCover",instance);
     UnregisterClassW(L"QuietShareSyntheticCaptureTarget",instance);
@@ -193,6 +262,107 @@ namespace quietshare
 // Compile-only friendship exposes state to this harness, never to a shipped EXE.
 struct MirrorRegressionAccess
 {
+    static void CheckStaticWindowResume(HWND window,HWND target)
+    {
+        const auto monitors=EnumerateMonitors();if(monitors.empty()||!target)return;
+        MirrorController controller;auto &s=*controller.impl;
+        s.privateWindow=window;s.source=monitors.front();s.topology=monitors;
+        s.kind=MirrorController::Source::Window;s.capturedWindow=target;
+        s.capturedThread=ShareableWindowThread(target,s.capturedProcess);
+        const bool created=s.capturedThread&&s.capture.Create(s.source,false,target)&&s.renderer.Create(s.capture,window,640,480);
+        Check(created,"static external-window recovery fixture uses actual WGC and the production renderer");
+        if(!created)return;
+        s.verified=s.running=true;s.state=State::Running;s.checkTick=s.framesTick=s.Now();
+        const auto firstDeadline=GetTickCount64()+2000;
+        while(!s.testPresentedFrames&&GetTickCount64()<firstDeadline){controller.Tick();Sleep(15);}
+        Check(s.testPresentedFrames>0,"static external source supplies an actual initial outgoing frame");
+        const auto holdDeadline=GetTickCount64()+2200;
+        while(GetTickCount64()<holdDeadline){controller.Tick();Sleep(20);}
+        std::vector<unsigned char> pixels;
+        Check(s.running&&!s.windowBlank&&ReadBack(s.capture,s.renderer,pixels)&&ColorAt(pixels,640,320,240,RGB(255,255,255)),
+              "visible static source keeps its actual outgoing pixels beyond two seconds without a repaint");
+        ShowWindow(target,SW_HIDE);controller.Tick();const auto barrier=s.presentAfter;
+        Check(s.windowPauseAt&&s.windowBlank&&ReadBack(s.capture,s.renderer,pixels)&&ColorAt(pixels,640,320,240,0),
+              "hidden static external source actually blanks the outgoing renderer");
+        // Drain old buffers, show the static source once, then retain the actual
+        // post-show WGC frame until a later resume-detection Tick. No animation
+        // or fresh source damage can mask a wrongly advanced timestamp barrier.
+        for(int i=0;i<2;++i){Com<CaptureFrame> old;s.capture.pool->TryGetNextFrame(old.put());CloseObject(old.get());}
+        ShowWindow(target,SW_SHOWNOACTIVATE);UpdateWindow(target);DwmFlush();
+        Com<CaptureFrame> restored;const auto frameDeadline=GetTickCount64()+2000;
+        auto expectedStaticFrame=[&](CaptureFrame *frame){
+            Com<IInspectable> surface;Com<DxgiAccess> access;Com<ID3D11Texture2D> texture,stage;Size32 size{};
+            if(FAILED(frame->ContentSize(&size))||size.Width<=0||size.Height<=0||FAILED(frame->Surface(surface.put()))||
+               FAILED(surface->QueryInterface(kAccess,reinterpret_cast<void **>(access.put())))||
+               FAILED(access->GetInterface(IID_ID3D11Texture2D,reinterpret_cast<void **>(texture.put()))))return false;
+            D3D11_TEXTURE2D_DESC desc{};desc.Width=desc.Height=desc.MipLevels=desc.ArraySize=desc.SampleDesc.Count=1;
+            desc.Format=DXGI_FORMAT_B8G8R8A8_UNORM;desc.Usage=D3D11_USAGE_STAGING;desc.CPUAccessFlags=D3D11_CPU_ACCESS_READ;
+            if(FAILED(s.capture.device->CreateTexture2D(&desc,nullptr,stage.put())))return false;
+            const UINT x=UINT(size.Width/2),y=UINT(size.Height/2);D3D11_BOX box{x,y,0,x+1,y+1,1};
+            s.capture.context->CopySubresourceRegion(stage.get(),0,0,0,0,texture.get(),0,&box);
+            D3D11_MAPPED_SUBRESOURCE mapped{};if(FAILED(s.capture.context->Map(stage.get(),0,D3D11_MAP_READ,0,&mapped)))return false;
+            const bool white=Near(static_cast<const unsigned char *>(mapped.pData),RGB(255,255,255));
+            s.capture.context->Unmap(stage.get(),0);return white;
+        };
+        while(!restored&&GetTickCount64()<frameDeadline){
+            s.capture.pool->TryGetNextFrame(restored.put());
+            if(restored&&(FrameAfter(restored.get(),barrier)!=S_OK||!expectedStaticFrame(restored.get())))
+            {CloseObject(restored.get());restored.reset();}
+            if(!restored)Sleep(10);
+        }
+        Check(bool(restored),"static source restoration queues an actual post-show WGC frame before resume detection");
+        if(!restored)return;
+        Com<FramePool> nativePool;s.capture.pool->AddRef();*nativePool.put()=s.capture.pool.get();
+        ResizePool queued;queued.next=restored.get();s.capture.pool.reset();*s.capture.pool.put()=&queued;
+        Sleep(80);const unsigned before=s.testPresentedFrames;s.nextFrameAt=0;controller.Tick();
+        const bool read=ReadBack(s.capture,s.renderer,pixels);
+        const bool restoredOutput=s.running&&!s.windowPauseAt&&!s.windowBlank&&s.testPresentedFrames==before+1&&
+              read&&ColorAt(pixels,640,320,240,RGB(255,255,255));
+        if(!restoredOutput)std::cerr<<"static restore running="<<s.running<<" pause="<<s.windowPauseAt<<" blank="<<s.windowBlank
+              <<" frames="<<before<<"->"<<s.testPresentedFrames<<" read="<<read<<" size="<<s.capture.size.Width<<"x"<<s.capture.size.Height
+              <<" center="<<(pixels.empty()?-1:int(pixels[(240*640+320)*4]))<<'\n';
+        Check(restoredOutput,
+              "a static post-show frame queued before resume detection restores actual output without another repaint");
+        s.capture.pool.reset();nativePool->AddRef();*s.capture.pool.put()=nativePool.get();
+    }
+    static void CheckWindowVisibilityTransitions(HWND window,ID3D11Device *device,HWND target)
+    {
+        const auto monitors=EnumerateMonitors();if(monitors.empty()||!target)return;
+        MirrorController controller;auto &s=*controller.impl;
+        auto prepare=[&]{
+            controller.Stop();ShowWindow(target,SW_SHOWNOACTIVATE);
+            s.privateWindow=window;s.source=monitors.front();s.topology=monitors;
+            s.kind=MirrorController::Source::Window;s.capturedWindow=target;
+            s.capturedThread=ShareableWindowThread(target,s.capturedProcess);
+            device->AddRef();*s.capture.device.put()=device;
+            s.verified=s.running=true;s.state=State::Running;s.testElapsed=0;
+            s.checkTick=s.framesTick=s.Now();s.nextFrameAt=CaptureClock()+100000000;
+            return s.capturedThread!=0;
+        };
+        Check(prepare(),"external-process target has a pinned visible window identity");
+        const auto originalEpoch=s.epoch;
+        ShowWindow(target,SW_HIDE);controller.Tick();
+        Check(s.running&&s.verified&&s.epoch==originalEpoch&&s.windowPauseAt&&s.windowBlank,
+              "brief fullscreen HWND hiding blanks output and preserves the exact verified session");
+        ShowWindow(target,SW_SHOWNOACTIVATE);controller.Tick();
+        Check(s.running&&!s.windowPauseAt&&s.presentAfter&&s.epoch==originalEpoch&&s.capturedWindow==target,
+              "fullscreen HWND restoration resumes only post-transition frames from the pinned source");
+        prepare();ShowWindow(target,SW_HIDE);controller.Tick();s.testElapsed=1000;controller.Tick();
+        Check(s.running&&s.windowPauseAt,"same hidden HWND remains paused inside the fullscreen grace period");
+        s.testElapsed=1600;controller.Tick();
+        Check(!s.running&&controller.ErrorCode()==L"QS-P025","persistently hidden source still stops after the bounded grace period");
+        ShowWindow(target,SW_SHOWNOACTIVATE);controller.Tick();
+        Check(!s.running,"later HWND visibility cannot automatically restart a stopped session");
+        prepare();ShowWindow(target,SW_SHOWMINNOACTIVE);controller.Tick();
+        Check(!s.running&&controller.ErrorCode()==L"QS-P025","actually minimizing the captured source still stops immediately");
+        prepare();ShowWindow(target,SW_HIDE);SetWindowDisplayAffinity(window,0);controller.Tick();
+        Check(!s.running&&s.state==State::Unsafe,"fullscreen grace cannot bypass a lost private-window capture exclusion");
+        Check(ApplyPrivacy(window).applied,"private-window exclusion is restored after fullscreen safety fixture");
+        prepare();PostMessageW(target,WM_CLOSE,0,0);
+        const auto deadline=GetTickCount64()+2000;while(IsWindow(target)&&GetTickCount64()<deadline)Sleep(10);
+        controller.Tick();
+        Check(!IsWindow(target)&&!s.running&&controller.ErrorCode()==L"QS-P025","closing the captured external HWND still stops immediately");
+    }
     static void CheckSuppliedFrames(HWND window,Capture &shared)
     {
         const auto monitors=EnumerateMonitors();
@@ -558,6 +728,55 @@ struct MirrorRegressionAccess
 }
 int wmain(int argc,wchar_t**argv)
 {
+    if(argc>3&&std::wcscmp(argv[1],L"--observe-window")==0){
+        MirrorController apartment;const auto monitors=EnumerateMonitors();if(monitors.empty())return 2;
+        const HWND target=reinterpret_cast<HWND>(std::wcstoull(argv[2],nullptr,10));
+        DWORD process=0;const DWORD thread=ShareableWindowThread(target,process);
+        Capture capture;if(!thread||!capture.Create(monitors.front(),false,target))return 3;
+        D3D11_TEXTURE2D_DESC desc{};desc.Width=desc.Height=desc.MipLevels=desc.ArraySize=desc.SampleDesc.Count=1;
+        desc.Format=DXGI_FORMAT_B8G8R8A8_UNORM;desc.Usage=D3D11_USAGE_STAGING;desc.CPUAccessFlags=D3D11_CPU_ACCESS_READ;
+        Com<ID3D11Texture2D> pixel;if(FAILED(capture.device->CreateTexture2D(&desc,nullptr,pixel.put())))return 4;
+        std::ofstream report(argv[3],std::ios::binary);report<<"{\"method\":\"actual external Edge HWND, production WGC Capture, synthetic local page\",\"frames\":[";
+        const auto begin=GetTickCount64();unsigned frames=0,errors=0,transitionFrames=0;int previousWidth=0,previousHeight=0;
+        bool previousValid=false;
+        while(GetTickCount64()-begin<24000){
+            MSG message{};while(PeekMessageW(&message,nullptr,0,0,PM_REMOVE)){TranslateMessage(&message);DispatchMessageW(&message);}
+            DWORD currentProcess=0;if(ShareableWindowThread(target,currentProcess,false)!=thread||currentProcess!=process){++errors;break;}
+            Com<CaptureFrame> frame;Com<ID3D11Texture2D> texture;
+            const HRESULT hr=capture.Next(frame,texture,0,true);
+            if(FAILED(hr)){++errors;CloseObject(frame.get());break;}
+            if(frame&&texture){
+                const UINT x=UINT(capture.size.Width/2),y=UINT(capture.size.Height/2);D3D11_BOX box{x,y,0,x+1,y+1,1};
+                capture.context->CopySubresourceRegion(pixel.get(),0,0,0,0,texture.get(),0,&box);
+                D3D11_MAPPED_SUBRESOURCE mapped{};
+                if(FAILED(capture.context->Map(pixel.get(),0,D3D11_MAP_READ,0,&mapped))){++errors;CloseObject(frame.get());break;}
+                const auto *color=static_cast<const unsigned char *>(mapped.pData);
+                const bool valid=Near(color,RGB(190,24,30));
+                const unsigned red=color[2],green=color[1],blue=color[0];
+                capture.context->Unmap(pixel.get(),0);if(!valid)++transitionFrames;
+                if(capture.size.Width!=previousWidth||capture.size.Height!=previousHeight||valid!=previousValid){
+                    report<<(frames?",":"")<<"{\"ms\":"<<GetTickCount64()-begin<<",\"width\":"<<capture.size.Width
+                          <<",\"height\":"<<capture.size.Height<<",\"centerRGB\":["<<red<<","<<green<<","<<blue
+                          <<"],\"expectedCenterPixel\":"<<(valid?"true":"false")<<"}";
+                    report.flush();previousWidth=capture.size.Width;previousHeight=capture.size.Height;previousValid=valid;
+                }
+                ++frames;
+            }
+            CloseObject(frame.get());Sleep(8);
+        }
+        report<<"],\"capturedFrames\":"<<frames<<",\"errors\":"<<errors<<",\"transitionPixelFrames\":"<<transitionFrames
+              <<",\"recoveredExpectedPixel\":"<<(previousValid?"true":"false")<<",\"sameWindow\":"<<(IsWindow(target)?"true":"false")<<"}\n";
+        return frames&& !errors&&previousValid?0:1;
+    }
+    if(argc>1&&std::wcscmp(argv[1],L"--window-target")==0){
+        WNDCLASSW targetClass{};targetClass.lpfnWndProc=DefWindowProcW;targetClass.hInstance=GetModuleHandleW(nullptr);
+        targetClass.lpszClassName=L"QuietShareExternalCaptureTarget";targetClass.hbrBackground=static_cast<HBRUSH>(GetStockObject(WHITE_BRUSH));
+        RegisterClassW(&targetClass);
+        const HWND target=CreateWindowExW(WS_EX_TOOLWINDOW|WS_EX_NOACTIVATE,targetClass.lpszClassName,L"External capture regression target",
+            WS_POPUP|WS_VISIBLE,80,80,320,240,nullptr,nullptr,targetClass.hInstance,nullptr);
+        MSG message{};while(IsWindow(target)&&GetMessageW(&message,nullptr,0,0)>0){TranslateMessage(&message);DispatchMessageW(&message);}
+        return 0;
+    }
     std::cout.setf(std::ios::unitbuf);
     unsigned soakSeconds=0;
     const wchar_t *reportPath=argc>1?argv[1]:nullptr;
@@ -570,6 +789,7 @@ int wmain(int argc,wchar_t**argv)
         soakSeconds=static_cast<unsigned>(requested);reportPath=argc>3?argv[3]:nullptr;
     }
     CheckFrameTiming();
+    CheckResizeFrames();
     CheckExecutionRequest();
     Check(PinCaptureRuntime(),"system WGC module is pinned before asynchronous capture workers can start");
     MirrorRegressionAccess::CheckProbePreparation();
@@ -587,6 +807,30 @@ int wmain(int argc,wchar_t**argv)
     if(!capture.device){DestroyWindow(window);return 1;}
     MirrorRegressionAccess::CheckMinimizedTick(window,capture.device.get());
     MirrorRegressionAccess::CheckDisplayNotifications(window,capture.device.get(),reportPath);
+    wchar_t executable[32768]{};GetModuleFileNameW(nullptr,executable,32768);
+    std::wstring targetCommand=L"\""+std::wstring(executable)+L"\" --window-target";
+    STARTUPINFOW startup{};startup.cb=sizeof(startup);PROCESS_INFORMATION targetProcess{};
+    const bool launched=CreateProcessW(executable,targetCommand.data(),nullptr,nullptr,FALSE,CREATE_NO_WINDOW,nullptr,nullptr,&startup,&targetProcess)!=FALSE;
+    Check(launched,"external window fixture launches in a separate process");
+    HWND externalTarget=nullptr;
+    if(launched){
+        const auto deadline=GetTickCount64()+3000;
+        struct FindTarget{DWORD process;HWND window=nullptr;} search{targetProcess.dwProcessId};
+        do{
+            EnumWindows([](HWND hwnd,LPARAM context)->BOOL{auto &find=*reinterpret_cast<FindTarget *>(context);DWORD process=0;
+                GetWindowThreadProcessId(hwnd,&process);if(process==find.process&&IsWindowVisible(hwnd)){find.window=hwnd;return FALSE;}return TRUE;
+            },reinterpret_cast<LPARAM>(&search));
+            if(search.window)break;
+            Sleep(10);
+        }while(GetTickCount64()<deadline);
+        externalTarget=search.window;
+        Check(externalTarget!=nullptr,"separate-process capture target has a native visible HWND");
+        MirrorRegressionAccess::CheckStaticWindowResume(window,externalTarget);
+        MirrorRegressionAccess::CheckWindowVisibilityTransitions(window,capture.device.get(),externalTarget);
+        if(IsWindow(externalTarget))PostMessageW(externalTarget,WM_CLOSE,0,0);
+        if(WaitForSingleObject(targetProcess.hProcess,2000)==WAIT_TIMEOUT)TerminateProcess(targetProcess.hProcess,1);
+        CloseHandle(targetProcess.hThread);CloseHandle(targetProcess.hProcess);
+    }
     capture.size={400,200};
     std::vector<unsigned char> source(400*200*4);
     for(size_t i=0;i<source.size();i+=4){source[i]=54;source[i+1]=178;source[i+2]=31;source[i+3]=255;}
@@ -608,6 +852,10 @@ int wmain(int argc,wchar_t**argv)
     Check(ColorAt(pixels,640,20,240,publicColor),"aspect-preserving frame fills fitted width");
     renderer.Blank(capture);Check(ReadBack(capture,renderer,pixels)&&ColorAt(pixels,640,320,240,0),
         "stop/lock blanks old public output");
+    capture.size={200,200};
+    Check(renderer.Present(capture,texture.get())&&renderer.sourceWidth==200&&renderer.sourceHeight==200&&
+          ReadBack(capture,renderer,pixels)&&ColorAt(pixels,640,320,240,publicColor)&&ColorAt(pixels,640,20,240,0),
+          "shrinking content crops the valid region from a larger WGC texture without exposing padding");
     capture.size={401,200};
     Check(!renderer.Present(capture,texture.get()),"unexpected frame size cannot project");
     capture.size={400,200};capture.context->ClearState();renderer.Clear();

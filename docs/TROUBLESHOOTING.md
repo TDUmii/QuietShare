@@ -36,6 +36,18 @@ Tra mã lỗi trình chiếu và quy trình riêng cho HDMI, TV không dây, cu�
 - Nếu vẫn lỗi, ghi phiên bản ở Home và lý do dừng trong Cài đặt Trình chiếu.
 - Windows nhận loại trừ không tự xác nhận hình ảnh phía người xem.
 
+## Fullscreen stops sharing / Toàn màn hình làm ngắt chia sẻ
+
+For external Edge, choose **Presentation > Choose source > Window** and select the Edge window. **Web tab** selects only a tab inside QuietShare. v0.26.0 retries brief Windows capture interruptions during fullscreen transitions against the same selected window handle. A brief pause or blank frame can appear while recovering. The source never changes to the whole screen. If Canva opens a separate presentation window, use **Change source** and select that window. Closing, replacing or minimizing the selected window, a persistent capture failure, or a failed protection check can still stop sharing. Check the outgoing preview and the actual audience display after switching.
+
+Với Edge bên ngoài, chọn **Trình chiếu > Chọn nguồn > Ứng dụng**, rồi chọn cửa sổ Edge. **Tab web** chỉ chọn tab bên trong QuietShare. v0.26.0 thử phục hồi gián đoạn capture ngắn khi chuyển toàn màn hình trên đúng cửa sổ đã chọn. Trong lúc phục hồi có thể tạm đứng hoặc trống hình. Ứng dụng không đổi sang thu toàn màn hình. Nếu Canva mở cửa sổ trình chiếu riêng, dùng **Đổi nguồn** để chọn cửa sổ đó. Đóng, thay hoặc thu nhỏ cửa sổ nguồn, lỗi capture kéo dài hay kiểm tra bảo vệ thất bại vẫn có thể dừng chia sẻ. Kiểm tra xem trước và màn người xem sau khi chuyển.
+
+## Update fails or no notice appears / Lỗi cập nhật hoặc chưa có thông báo
+
+Use **Home > Check for updates** or **Settings > Data** to retry. Internet access to GitHub and its release-asset servers is required. A network error, rate limit, missing asset digest, insufficient disk space or hash mismatch leaves the current app unchanged. The download is direct HTTPS and does not launch IDM. After a verified download, select **Install update**. save your work and stop recording when asked. If QuietShare cannot close, no update files are replaced. The installer preserves user data and restarts the app after success. v0.25.0 does not contain this updater. install v0.26.0 or use its complete portable ZIP once.
+
+Dùng **Trang chủ > Kiểm tra cập nhật** hoặc **Cài đặt > Dữ liệu** để thử lại. Cần kết nối tới GitHub và máy chủ chứa tài sản phát hành. Lỗi mạng, giới hạn truy cập, thiếu mã kiểm tra tài sản, thiếu dung lượng hoặc sai SHA-256 giữ nguyên ứng dụng hiện tại. Tải trực tiếp qua HTTPS, không mở IDM. Khi tải đã xác minh, bấm **Cài bản cập nhật**, lưu công việc và dừng ghi âm khi được hỏi. Nếu QuietShare chưa đóng được, các tệp cập nhật chưa bị thay thế. Bộ cài giữ dữ liệu người dùng và mở lại ứng dụng sau thành công. v0.25.0 chưa có updater. cần cài v0.26.0 hoặc dùng đầy đủ ZIP portable một lần.
+
 ## Text is hard to read / Chữ khó đọc
 
 - Choose a light or high-contrast theme on the viewer toolbar.

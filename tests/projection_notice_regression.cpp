@@ -34,6 +34,21 @@ int wmain()
         std::printf("%s{\"name\":\"%s\",\"passed\":%s}",first?"":",\n",name,ok?"true":"false");
         first=false;ok?++passed:++failed;
     };
+    UpdateSnapshot update;
+    english=false;
+    check("updateIdleActionIsExplicit",SoftwareUpdateLabel(update)==L"Kiểm tra cập nhật");
+    update.state=UpdateState::Available;update.version=L"0.27.0";
+    check("updateNoticeIncludesOfferedVersion",SoftwareUpdateLabel(update)==L"Cập nhật v0.27.0");
+    update.state=UpdateState::Downloading;update.downloaded=12;update.total=48;
+    check("updateProgressShowsActualPercentage",SoftwareUpdateLabel(update)==L"Đang tải 25%");
+    update.total=0;
+    check("unknownDownloadSizeHasSafeProgress",SoftwareUpdateLabel(update)==L"Đang tải...");
+    update.state=UpdateState::Ready;
+    check("verifiedDownloadStillRequiresInstallAction",SoftwareUpdateLabel(update)==L"Cài bản cập nhật");
+    update.state=UpdateState::Error;update.error=L"Offline";
+    check("updateFailureHasRetryAndReason",SoftwareUpdateLabel(update)==L"Thử kiểm tra lại"&&SoftwareUpdateStatus(update).find(L"Offline")!=std::wstring::npos);
+    english=true;update.state=UpdateState::Available;
+    check("updateActionHasEnglishTranslation",SoftwareUpdateLabel(update)==L"Update to v0.27.0");
     // This fixture stays hidden throughout; it cannot capture or show content.
     window=CreateWindowExW(0,L"STATIC",L"QuietShare",WS_OVERLAPPEDWINDOW,
                            12,24,430,320,nullptr,nullptr,GetModuleHandleW(nullptr),nullptr);

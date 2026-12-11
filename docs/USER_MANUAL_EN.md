@@ -2,7 +2,7 @@
 
 > **Illustrated walkthrough:** [8 real UI screenshots with numbered red click targets](VISUAL_GUIDE_EN.md).
 
-English edition - QuietShare v0.25.0
+English edition - QuietShare v0.26.0
 
 Read, prepare and present with private notes on Windows.
 
@@ -77,14 +77,13 @@ Running only the EXE, or opening it directly inside a ZIP viewer, is not a compl
 
 ### Update
 
-1. Save modified text or code files.
-2. Stop projection and close QuietShare.
-3. For an installed copy, run the new installer.
-4. For portable use, extract the complete new package into a separate folder and run that copy.
-5. Confirm the new version on Home.
-6. Recheck the actual audience output before the next private presentation.
+1. On Home or **Settings > Data**, select **Check for updates**.
+2. If a release is available, select **Update to v...**. The app downloads the official setup directly over HTTPS, without a browser download manager such as IDM, and verifies its SHA-256 against the GitHub release-asset digest.
+3. When ready, select **Install update**. Save modified files and stop recording when prompted. QuietShare closes, updates its current application folder and restarts.
+4. Installed and portable copies keep saved scripts, settings and other user files. Nothing installs until you select the install action.
+5. Confirm the new version on Home and recheck actual audience output before the next private presentation.
 
-Saved scripts are preserved by installation updates. Keep a separate copy of important source material as part of your normal backup practice.
+QuietShare checks GitHub about 8 seconds after launch and every 6 hours. A new release changes the window title and draws taskbar attention without an interrupting popup. Network or integrity failures leave the current app unchanged. Use **Check again** to retry. v0.25.0 needs a one-time v0.26.0 installation or extraction of its complete portable ZIP to gain the updater. Keep a separate copy of important source material as part of your normal backup practice.
 
 ### Uninstall
 
@@ -572,6 +571,12 @@ These conditions do not prove that a cable or projector is defective. Use the ex
 Windows capture exclusion, WGC verification and physical receiver verification remain distinct. This local preview shows QuietShare's outgoing stream. It cannot confirm a physical projector, a TV or a meeting participant's display.
 
 The tab marked **Sharing** stays on the audience display while you browse other tabs. Closing or losing the shared tab stops the output. Sharing sends video frames only.
+
+### Edge, Canva and game fullscreen
+
+For an external Microsoft Edge window, choose **Window**, then select that Edge window. This captures the selected window's active content. Switching its Edge tabs changes the outgoing content. **Web tab** selects only a tab inside QuietShare and keeps that selected tab pinned while you browse other QuietShare tabs.
+
+v0.26.0 recovers brief capture interruptions when the selected window enters or leaves fullscreen. Recovery stays on the same window handle and can briefly pause or blank the output. It never switches to the whole screen. A minimized, closed, replaced or persistently hidden window still stops sharing. If Canva opens a different presentation window, explicitly select it with **Change source**. Protection, GPU and display-topology failures retain their normal stops. Check the outgoing preview and the actual receiver after switching. These recovery changes do not establish that an authenticated Canva/Logiscool session or a physical two-display setup has been tested.
 
 ### Find the outgoing preview
 

@@ -65,6 +65,7 @@ std::wstring gQaReport;
 std::wstring gRoot;
 std::wstring gSmokeRoot;
 bool gSmokeFailCommit = false;
+bool gSmokeFailRegistration = false;
 struct InstalledPayload { const wchar_t *name; int id; bool executable; bool dll; };
 constexpr InstalledPayload kInstalledPayloads[] = {
     {L"QuietShare.exe", 301, true, false}, {L"Scintilla.dll", 302, true, true},
@@ -207,6 +208,48 @@ bool ValidateFile(const std::wstring &path, std::wstring &error)
     {
         error = I(L"Tệp ứng dụng không phải là tệp thông thường. Thao tác đã dừng.",
                   L"The application file is not a regular file. The operation stopped.");
+        return false;
+    }
+    return true;
+}
+
+bool ValidateUpdateRoot(const std::wstring &root, std::wstring &error)
+{
+    const auto normalized = FullPath(root);
+    if (normalized.size() <= 3 || normalized[1] != L':' || normalized[2] != L'\\' ||
+        !SamePath(root, normalized))
+    {
+        error = I(L"Thư mục cập nhật không hợp lệ.", L"The update folder is invalid.");
+        return false;
+    }
+    // In-place portable updates must not traverse a junction or replace unrelated files.
+    for (auto directory = normalized; directory.size() > 3;
+         directory = directory.substr(0, directory.find_last_of(L'\\')))
+    {
+        if (!Exists(directory) || !RegularDirectoryOrAbsent(directory, error))
+        {
+            if (error.empty()) error = I(L"Không tìm thấy thư mục ứng dụng.", L"The app folder was not found.");
+            return false;
+        }
+    }
+    const auto app = normalized + L"\\QuietShare.exe";
+    if (!Exists(app) || !ValidateFile(app, error))
+    {
+        if (error.empty()) error = I(L"Không tìm thấy ứng dụng QuietShare để cập nhật.", L"The QuietShare app to update was not found.");
+        return false;
+    }
+    DWORD ignored = 0;
+    const auto size = GetFileVersionInfoSizeW(app.c_str(), &ignored);
+    std::vector<BYTE> version(size);
+    wchar_t *product = nullptr;
+    UINT productLength = 0;
+    if (!size || !GetFileVersionInfoW(app.c_str(), 0, size, version.data()) ||
+        !VerQueryValueW(version.data(), L"\\StringFileInfo\\040904b0\\ProductName",
+                        reinterpret_cast<void **>(&product), &productLength) ||
+        !product || productLength != 11 || wcscmp(product, L"QuietShare") != 0)
+    {
+        error = I(L"Thư mục không chứa ứng dụng QuietShare hợp lệ.",
+                  L"The folder does not contain a valid QuietShare app.");
         return false;
     }
     return true;
@@ -359,6 +402,11 @@ bool SetRegistryString(HKEY key, const wchar_t *name, const std::wstring &value)
 
 bool RegisterUninstall(const std::wstring &root, DWORD bytes, std::wstring &error)
 {
+    if (gSmokeFailRegistration)
+    {
+        error = L"QA: simulated uninstall metadata registration failure.";
+        return false;
+    }
     HKEY key = nullptr;
     LONG status = RegCreateKeyExW(HKEY_CURRENT_USER, kUninstallKey, 0, nullptr,
                                   gSmokeRoot.empty() ? REG_OPTION_NON_VOLATILE : REG_OPTION_VOLATILE,
@@ -416,9 +464,10 @@ bool MakeDirectory(const std::wstring &path, std::wstring &error)
     return false;
 }
 
-bool Install(std::wstring &error)
+bool Install(std::wstring &error, bool update = false)
 {
-    if (!ValidateRoot(gRoot, error) || !AppCanBeChanged(gRoot, error))
+    if (!(update ? ValidateUpdateRoot(gRoot, error) : ValidateRoot(gRoot, error)) ||
+        !AppCanBeChanged(gRoot, error))
         return false;
     DWORD installedBytes = 0;
     if (!PayloadsValid(installedBytes))
@@ -427,8 +476,8 @@ bool Install(std::wstring &error)
                   L"The installer is missing a valid Windows x64 app or library. Download it again.");
         return false;
     }
-    const auto shortcuts = ShortcutPaths();
-    if (shortcuts.size() != 2)
+    const auto shortcuts = update ? std::vector<std::wstring>{} : ShortcutPaths();
+    if (!update && shortcuts.size() != 2)
     {
         error = I(L"Không tìm thấy thư mục Desktop hoặc Start Menu cho tài khoản này.",
                   L"Cannot find the Desktop or Start Menu folder for this account.");
@@ -530,7 +579,11 @@ bool Install(std::wstring &error)
     WIN32_FILE_ATTRIBUTE_DATA setupInfo{};
     if (GetFileAttributesExW(setup.c_str(), GetFileExInfoStandard, &setupInfo) && !setupInfo.nFileSizeHigh)
         installedBytes += setupInfo.nFileSizeLow;
-    return RegisterUninstall(gRoot, installedBytes, error);
+    if (update && !SamePath(gRoot, ExpectedRoot())) return true;
+    const bool registered = RegisterUninstall(gRoot, installedBytes, error);
+    // All payloads are already committed. A metadata-only error must not stop
+    // an in-place update from restarting the successfully updated application.
+    return registered || update;
 }
 
 bool DeleteExactFile(const std::wstring &file, std::wstring &error)
@@ -583,6 +636,70 @@ bool Launch(const std::wstring &executable, const std::wstring &arguments, std::
     CloseHandle(process.hThread);
     CloseHandle(process.hProcess);
     return true;
+}
+
+bool WaitForUpdateParent(DWORD parentPid, const std::wstring &root, std::wstring &error)
+{
+    if (!parentPid || parentPid == GetCurrentProcessId() || !ValidateUpdateRoot(root, error))
+    {
+        if (error.empty()) error = I(L"Yêu cầu cập nhật không hợp lệ.", L"The update request is invalid.");
+        return false;
+    }
+    Handle parent(OpenProcess(SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION, FALSE, parentPid));
+    if (parent.value == nullptr)
+    {
+        // The app can finish closing before the helper opens its process handle.
+        if (GetLastError() == ERROR_INVALID_PARAMETER) return true;
+        error = I(L"Không kiểm tra được ứng dụng đang đóng: ", L"Cannot verify the closing app: ") + ErrorText(GetLastError());
+        return false;
+    }
+    std::vector<wchar_t> path(32768);
+    DWORD length = static_cast<DWORD>(path.size());
+    if (!QueryFullProcessImageNameW(parent.value, 0, path.data(), &length) ||
+        !SamePath(std::wstring(path.data(), length), root + L"\\QuietShare.exe"))
+    {
+        error = I(L"Tiến trình chờ không khớp với ứng dụng QuietShare cần cập nhật.",
+                  L"The waiting process does not match the QuietShare app being updated.");
+        return false;
+    }
+    if (WaitForSingleObject(parent.value, 60000) != WAIT_OBJECT_0)
+    {
+        error = I(L"QuietShare vẫn chưa đóng. Chưa thay đổi tệp nào. Đóng ứng dụng rồi thử cập nhật lại.",
+                  L"QuietShare has not closed. No files were changed. Close it and retry the update.");
+        return false;
+    }
+    return true;
+}
+
+int UpdateInPlace(DWORD parentPid, const std::wstring &root)
+{
+    std::wstring error;
+    gRoot = FullPath(root);
+    if (!WaitForUpdateParent(parentPid, gRoot, error) || !Install(error, true))
+    {
+        MessageBoxW(nullptr, error.c_str(), I(L"Chưa cập nhật được QuietShare", L"Could not update QuietShare"),
+                    MB_OK | MB_ICONERROR);
+        return 50;
+    }
+    const auto registrationWarning = error;
+    error.clear();
+    if (!Launch(gRoot + L"\\QuietShare.exe", L"", error))
+    {
+        MessageBoxW(nullptr,
+                    (I(L"Đã cập nhật. Hãy mở lại QuietShare trong thư mục ứng dụng.\n",
+                       L"Updated. Open QuietShare again from its app folder.\n") + error +
+                     (registrationWarning.empty() ? L"" : L"\n" + registrationWarning)).c_str(),
+                    L"QuietShare", MB_OK | MB_ICONINFORMATION);
+        return 51;
+    }
+    if (!registrationWarning.empty())
+        MessageBoxW(nullptr,
+                    (I(L"Đã cập nhật và mở lại QuietShare. Windows chưa cập nhật được thông tin gỡ cài đặt. "
+                       L"Chạy lại QuietShare-Setup.exe trong thư mục ứng dụng để sửa mục này.\n",
+                       L"QuietShare was updated and restarted. Windows uninstall information could not be updated. "
+                       L"Run QuietShare-Setup.exe from the app folder again to repair that entry.\n") +
+                     registrationWarning).c_str(), L"QuietShare", MB_OK | MB_ICONWARNING);
+    return 0;
 }
 
 bool StartCleanup(std::wstring &error)
@@ -846,6 +963,35 @@ int InstallSmoke(const std::wstring &directory)
     const bool upgradeOk = installOk && Install(error);
     check("real_upgrade_completed", upgradeOk);
     check("dpapi_notes_preserved_by_upgrade", FileMatches(notePath, {notes.data(), static_cast<DWORD>(notes.size())}));
+    check("in_place_installed_update_completed", upgradeOk && Install(error, true));
+    gSmokeFailRegistration = true;
+    error.clear();
+    check("in_place_update_metadata_failure_is_nonfatal_with_warning", upgradeOk && Install(error, true) && !error.empty());
+    error.clear();
+    check("normal_install_metadata_failure_remains_fatal", upgradeOk && !Install(error) && !error.empty());
+    gSmokeFailRegistration = false;
+    error.clear();
+    const auto installedRoot = gRoot;
+    const auto portableRoot = expected + L"\\Portable";
+    const char portableMarker[] = "portable preferences and user files must survive";
+    const Payload portableMarkerPayload{reinterpret_cast<const BYTE *>(portableMarker), sizeof(portableMarker) - 1};
+    bool portableOk = MakeDirectory(portableRoot, error) &&
+                      WritePayload(portableRoot + L"\\QuietShare.exe", ResourcePayload(301), error) &&
+                      WritePayload(portableRoot + L"\\keep-user-data.txt", portableMarkerPayload, error);
+    gRoot = portableRoot;
+    portableOk = portableOk && ValidateUpdateRoot(gRoot, error) && Install(error, true);
+    for (const auto &entry : kInstalledPayloads)
+        portableOk = FileMatches(gRoot + L"\\" + entry.name, ResourcePayload(entry.id)) && portableOk;
+    check("in_place_portable_update_replaces_known_payloads", portableOk);
+    check("portable_update_preserves_user_files", FileMatches(gRoot + L"\\keep-user-data.txt", portableMarkerPayload));
+    bool linksPreserved = true;
+    for (const auto &link : links) linksPreserved = ShortcutBelongsToApp(link, installedRoot) && linksPreserved;
+    check("portable_update_preserves_installed_shortcuts", linksPreserved);
+    std::wstring waitError;
+    check("updater_rejects_its_own_process_without_waiting", !WaitForUpdateParent(GetCurrentProcessId(), gRoot, waitError));
+    waitError.clear();
+    check("updater_rejects_root_without_quietshare", !ValidateUpdateRoot(expected, waitError));
+    gRoot = installedRoot;
     gSmokeFailCommit = true;
     const bool rollbackRejected = installOk && !Install(error);
     gSmokeFailCommit = false;
@@ -1442,7 +1588,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show)
     if(!quietshare::LoadCodicons(instance))return 1;
     int count = 0;
     LPWSTR *argv = CommandLineToArgvW(GetCommandLineW(), &count);
-    bool selfTest = false, cleanup = false;
+    bool selfTest = false, cleanup = false, update = false;
     std::wstring reportPath, cleanupRoot, smokeDirectory;
     DWORD waitPid = 0;
     HANDLE waitHandle = nullptr;
@@ -1451,6 +1597,8 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show)
         const std::wstring arg(argv[i]);
         if (arg == L"--uninstall")
             gUninstall = true;
+        else if (arg == L"--update")
+            update = true;
         else if (arg == L"--self-test")
             selfTest = true;
         else if (arg == L"--qa-visible")
@@ -1463,7 +1611,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show)
             cleanup = true;
         else if (arg == L"--report" && i + 1 < count)
             reportPath = argv[++i];
-        else if (arg == L"--install-path" && i + 1 < count)
+        else if ((arg == L"--install-path" || arg == L"--dir") && i + 1 < count)
             cleanupRoot = argv[++i];
         else if (arg == L"--wait-pid" && i + 1 < count)
         {
@@ -1491,6 +1639,9 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show)
     }
     if (argv)
         LocalFree(argv);
+    if (update && (selfTest || cleanup || gUninstall || gQaVisible || !smokeDirectory.empty() ||
+                   !reportPath.empty() || cleanupRoot.empty() || !waitPid || waitHandle))
+        return 52;
     if (gQaVisible)
     {
         if (selfTest || cleanup || !ValidQaReportPath(reportPath))
@@ -1519,6 +1670,12 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show)
     if (cleanup)
     {
         const int result = Cleanup(waitPid, waitHandle, cleanupRoot);
+        CoUninitialize();
+        return result;
+    }
+    if (update)
+    {
+        const int result = UpdateInPlace(waitPid, cleanupRoot);
         CoUninitialize();
         return result;
     }

@@ -40,6 +40,8 @@ USER32.SendMessageTimeoutW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WP
                                      wintypes.LPARAM, wintypes.UINT, wintypes.UINT,
                                      ctypes.POINTER(ctypes.c_size_t)]
 USER32.SendMessageTimeoutW.restype = wintypes.LPARAM
+USER32.PostMessageW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
+USER32.PostMessageW.restype = wintypes.BOOL
 USER32.ShowWindow.argtypes = [wintypes.HWND, ctypes.c_int]
 USER32.ShowWindow.restype = wintypes.BOOL
 USER32.IsWindowVisible.argtypes = [wintypes.HWND]
@@ -217,8 +219,11 @@ def main() -> int:
             return
         for owned_window in app_windows(process.pid):
             if window_pid(owned_window) == process.pid:
-                send(owned_window, 0x0010)
-        process.wait(timeout=4)
+                # Match native queued Close input. Synchronous cross-process
+                # SendMessage prevents WinRT teardown from dispatching messages.
+                if not USER32.PostMessageW(owned_window, 0x0010, 0, 0):
+                    raise ctypes.WinError(ctypes.get_last_error())
+        process.wait(timeout=8)
 
     try:
         # Avoid launching a second instance against any existing real document.
@@ -379,7 +384,7 @@ def main() -> int:
 
     failed = [item["check"] for item in checks if not item["passed"]]
     report = {
-        "applicationVersion": "0.25.0",
+        "applicationVersion": "0.26.0",
         "passed": not failed,
         "method": "Production EXE with isolated LOCALAPPDATA; PID-bound Win32 control messages and DPAPI decrypt",
         "scope": "Unreadable-file recovery, Unicode autosave, native plaintext mode, single instance, readonly source preview separation and restart restoration",

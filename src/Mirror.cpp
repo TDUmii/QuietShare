@@ -406,11 +406,12 @@ bool ValidFrameSize(unsigned width,unsigned height)
 {
     return width>0&&height>0&&width<=16384&&height<=16384&&UINT64(width)*height<=40000000;
 }
-DWORD ShareableWindowThread(HWND window,DWORD &process)
+DWORD ShareableWindowThread(HWND window,DWORD &process,bool requireVisible=true)
 {
-    if(!IsWindowVisible(window)||IsIconic(window)||GetAncestor(window,GA_ROOT)!=window)return 0;
+    if(!IsWindow(window)||IsIconic(window)||GetAncestor(window,GA_ROOT)!=window)return 0;
     DWORD cloaked=0;
-    if(SUCCEEDED(DwmGetWindowAttribute(window,DWMWA_CLOAKED,&cloaked,sizeof(cloaked)))&&cloaked)return 0;
+    if(requireVisible&&(!IsWindowVisible(window)||
+       (SUCCEEDED(DwmGetWindowAttribute(window,DWMWA_CLOAKED,&cloaked,sizeof(cloaked)))&&cloaked)))return 0;
     const DWORD thread=GetWindowThreadProcessId(window,&process);
     return process==GetCurrentProcessId()?0:thread;
 }
@@ -422,12 +423,13 @@ struct Capture
     Com<CaptureItem> item;
     Com<FramePool> pool;
     Com<CaptureSession> session;
-    Size32 size{};
+    Size32 size{},poolSize{};
+    bool emptyWindowFrame=false;
     ~Capture() { Clear(); }
     void Clear()
     {
         CloseObject(session.get()); CloseObject(pool.get()); session.reset(); pool.reset(); item.reset();
-        winrtDevice.reset(); context.reset(); device.reset(); size={};
+        winrtDevice.reset(); context.reset(); device.reset(); size=poolSize={};emptyWindowFrame=false;
     }
     bool CreateDevice(const MonitorInfo &monitor)
     {
@@ -469,6 +471,7 @@ struct Capture
         if(FAILED(Factory(L"Windows.Graphics.Capture.Direct3D11CaptureFramePool",kPoolFactory,poolFactory)) ||
            FAILED(poolFactory->CreateFreeThreaded(winrtDevice.get(),87,2,size,pool.put())) ||
            FAILED(pool->CreateCaptureSession(item.get(),session.put()))) return false;
+        poolSize=size;
         Com<CaptureSession2> cursor;
         if(SUCCEEDED(session->QueryInterface(kSession2,reinterpret_cast<void **>(cursor.put()))))
         {
@@ -480,6 +483,16 @@ struct Capture
     HRESULT Next(Com<CaptureFrame> &frame, Com<ID3D11Texture2D> &texture,INT64 after=0,
                  bool resizeWindow=false)
     {
+        emptyWindowFrame=false;
+        // The preceding frame has been retired by the caller before the next
+        // poll. Recreate here so a shrinking, otherwise static slide can still
+        // present its one changed-size frame from the larger old buffer.
+        if(resizeWindow&&(poolSize.Width!=size.Width||poolSize.Height!=size.Height))
+        {
+            const HRESULT recreated=pool->Recreate(winrtDevice.get(),87,2,size);
+            if(FAILED(recreated))return recreated;
+            poolSize=size;
+        }
         HRESULT hr=pool->TryGetNextFrame(frame.put()); if(FAILED(hr)||!frame) return hr;
         // The pool has two buffers: discard an older queued frame before presenting.
         // Keep the newest frame to avoid accumulating latency when the UI was busy.
@@ -495,19 +508,31 @@ struct Capture
         }
         Size32 current{};
         if(FAILED(frame->ContentSize(&current)))return E_FAIL;
+        // Chromium can briefly publish an empty surface while entering or
+        // leaving fullscreen. Keep this same HWND/session; never capture the desktop.
+        if(resizeWindow&&current.Width>=0&&current.Height>=0&&(!current.Width||!current.Height))
+        {
+            emptyWindowFrame=true;CloseObject(frame.get());frame.reset();return S_FALSE;
+        }
         if(current.Width!=size.Width||current.Height!=size.Height)
         {
             if(!resizeWindow||!ValidFrameSize(current.Width,current.Height))return E_FAIL;
-            CloseObject(frame.get());frame.reset();
-            hr=pool->Recreate(winrtDevice.get(),87,2,current);
-            if(FAILED(hr))return hr;
             size=current;
-            return S_FALSE;
+            if(current.Width>poolSize.Width||current.Height>poolSize.Height)
+            {CloseObject(frame.get());frame.reset();return S_FALSE;}
         }
         Com<IInspectable> surface; Com<DxgiAccess> access;
         hr=frame->Surface(surface.put());
         if(SUCCEEDED(hr))hr=surface->QueryInterface(kAccess,reinterpret_cast<void **>(access.put()));
         if(SUCCEEDED(hr))hr=access->GetInterface(IID_ID3D11Texture2D,reinterpret_cast<void **>(texture.put()));
+        if(SUCCEEDED(hr)&&texture&&resizeWindow)
+        {
+            D3D11_TEXTURE2D_DESC desc{};texture->GetDesc(&desc);
+            // ContentSize may be smaller than the pool buffer while shrinking.
+            // The renderer crops to that content; incomplete growing buffers wait.
+            if(desc.Width<UINT(size.Width)||desc.Height<UINT(size.Height))
+            {CloseObject(frame.get());frame.reset();texture.reset();return S_FALSE;}
+        }
         return hr;
     }
     CanaryResult Check(ID3D11Texture2D *texture,const MonitorInfo &monitor,const CanaryWindows &canary)
@@ -684,11 +709,13 @@ struct Renderer
     bool Present(Capture &capture,ID3D11Texture2D *texture)
     {
         D3D11_TEXTURE2D_DESC desc{};texture->GetDesc(&desc);
-        if(desc.Format!=DXGI_FORMAT_B8G8R8A8_UNORM||desc.Width!=UINT(capture.size.Width)||
-           desc.Height!=UINT(capture.size.Height)||!EnsureImage(capture,desc.Width,desc.Height))return false;
+        const UINT contentWidth=UINT(capture.size.Width),contentHeight=UINT(capture.size.Height);
+        if(desc.Format!=DXGI_FORMAT_B8G8R8A8_UNORM||desc.Width<contentWidth||
+           desc.Height<contentHeight||!EnsureImage(capture,contentWidth,contentHeight))return false;
         ID3D11ShaderResourceView *none=nullptr;
         capture.context->PSSetShaderResources(0,1,&none);
-        capture.context->CopyResource(copy.get(),texture);
+        const D3D11_BOX content{0,0,0,contentWidth,contentHeight,1};
+        capture.context->CopySubresourceRegion(copy.get(),0,0,0,0,texture,0,&content);
         return Draw(capture,resource.get(),sourceWidth,sourceHeight);
     }
     bool PresentPixels(Capture &capture,const void *bgra,UINT w,UINT h,UINT stride)
@@ -736,6 +763,8 @@ struct MirrorController::Impl : std::enable_shared_from_this<MirrorController::I
     Source kind=Source::Monitor;
     HWND capturedWindow=nullptr;
     DWORD capturedProcess=0,capturedThread=0;
+    ULONGLONG windowPauseAt=0;
+    bool windowBlank=false;
     std::wstring sourceId,destinationId;
     MonitorInfo source{},destination{};
     RECT sourceMovementBounds{};
@@ -806,7 +835,7 @@ struct MirrorController::Impl : std::enable_shared_from_this<MirrorController::I
     void Clear()
     {
         ++epoch;verified=false;running=false;fps=0;frameCount=0;presentAfter=0;nextFrameAt=0;
-        frameBlankPending=false;
+        frameBlankPending=false;windowPauseAt=0;windowBlank=false;
         ResetPreview();
         // Clear revokes output immediately, even when COM teardown is deferred.
         // Release only our own UI thread's request; retain its earlier state.
@@ -839,7 +868,7 @@ struct MirrorController::Impl : std::enable_shared_from_this<MirrorController::I
     {
         if(operations)return;
         frameBlankPending=false;
-        if(kind!=Source::Frames||!running||clearing)return;
+        if((kind!=Source::Frames&&kind!=Source::Window)||!running||clearing)return;
         Operation operation(*this);
         renderer.Blank(capture);
         previewRenderer.Blank(capture);
@@ -957,10 +986,30 @@ struct MirrorController::Impl : std::enable_shared_from_this<MirrorController::I
         if(running&&kind==Source::Window)
         {
             DWORD process=0;
-            if(ShareableWindowThread(capturedWindow,process)!=capturedThread||process!=capturedProcess)
+            if(ShareableWindowThread(capturedWindow,process,false)!=capturedThread||process!=capturedProcess)
             {
                 Fail(State::CaptureFailed,"window-unavailable");
                 return false;
+            }
+            // Edge briefly hides the existing top-level HWND when changing
+            // fullscreen styles. Pause and blank for at most 1.5 seconds, while
+            // all identity/privacy/device/topology checks continue to run.
+            if(!ShareableWindowThread(capturedWindow,process))
+            {
+                if(!windowPauseAt)
+                {
+                    windowPauseAt=Now();presentAfter=CaptureClock();
+                    if(!presentAfter){Fail(State::CaptureFailed);return false;}
+                }
+                if(!windowBlank){windowBlank=true;frameBlankPending=true;}
+                if(Now()-windowPauseAt>=1500){Fail(State::CaptureFailed,"window-unavailable");return false;}
+            }
+            else if(windowPauseAt)
+            {
+                // A static source may have queued its sole restored frame
+                // before this Tick. Keep the pause-start barrier so that valid
+                // post-show frame can immediately restore the blanked output.
+                windowPauseAt=0;
             }
         }
         if(topologyNow) {
@@ -1297,6 +1346,7 @@ void MirrorController::Tick()
     // Confidence belongs to this exact capture session. Continuously check the
     // actual safety invariants rather than expiring a healthy lesson by age.
     if(!s.ValidateEnvironment(now-s.checkTick>=500))return;
+    if(s.kind==Source::Window&&s.windowPauseAt)return;
     if(s.kind!=Source::Frames)
     {
         const INT64 frameTime=CaptureClock();
@@ -1306,6 +1356,8 @@ void MirrorController::Tick()
         const HRESULT hr=s.capture.Next(frame,texture,s.presentAfter,s.kind==Source::Window);
         if(s.epoch!=attempt){CloseObject(frame.get());return;}
         if(FAILED(hr)){CloseObject(frame.get());s.Fail(State::CaptureFailed,"capture-frame",hr);return;}
+        if(s.kind==Source::Window&&s.capture.emptyWindowFrame&&!s.windowBlank)
+        {s.windowBlank=true;s.frameBlankPending=true;}
         if(frame&&texture)
         {
             const bool presented=!s.running||s.renderer.Present(s.capture,texture.get());
@@ -1314,6 +1366,7 @@ void MirrorController::Tick()
             if(!presented){s.Fail(State::RenderFailed);return;}
             if(s.running)
             {
+                if(s.kind==Source::Window)s.windowBlank=false;
                 s.PresentPreview(now);
                 if(s.epoch!=attempt)return;
                 ++s.frameCount;

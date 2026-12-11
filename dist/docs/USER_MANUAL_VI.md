@@ -2,7 +2,7 @@
 
 > **Có hướng dẫn bằng ảnh:** [Xem 8 ảnh chụp giao diện có đánh số và khoanh đỏ](VISUAL_GUIDE_VI.md).
 
-Ấn bản tiếng Việt - QuietShare v0.25.0
+Ấn bản tiếng Việt - QuietShare v0.26.0
 
 Đọc, chuẩn bị và thuyết trình với lời nhắc riêng trên Windows.
 
@@ -12,7 +12,7 @@
 
 QuietShare hỗ trợ đọc lời nhắc, tài liệu cục bộ và trang web tùy chọn khi thuyết trình. Cửa sổ điều khiển riêng của ứng dụng tách biệt với tài liệu bạn muốn đưa cho người xem.
 
-Smart Mirror thu màn hình nguồn công khai đã chọn rồi dựng hình lên màn hình thứ hai. Ứng dụng kiểm tra QuietShare được loại khỏi đường thu hình đã xác minh trước khi cho hiện nội dung riêng. Kiểm tra đạt chỉ mô tả đường thu hình cục bộ đó. Bạn vẫn cần quan sát máy chiếu, TV, đầu nhận cuộc họp hoặc bản ghi thực tế.
+Smart Mirror thu màn hình, cửa sổ ứng dụng hoặc tab web QuietShare đã chọn rồi dựng hình lên màn hình Extend thứ hai. Ứng dụng kiểm tra QuietShare được loại khỏi đường thu hình đã xác minh trước khi cho hiện nội dung riêng. Kiểm tra đạt chỉ mô tả đường thu hình cục bộ đó. Bạn vẫn cần quan sát máy chiếu, TV, đầu nhận cuộc họp hoặc bản ghi thực tế.
 
 ### Chọn tình huống sử dụng
 
@@ -77,14 +77,13 @@ Chỉ tải EXE hoặc chạy trực tiếp trong cửa sổ xem ZIP không tạ
 
 ### Cập nhật
 
-1. Lưu các file văn bản hoặc code đang sửa.
-2. Dừng trình chiếu và đóng QuietShare.
-3. Nếu đã cài ứng dụng, chạy bộ cài mới.
-4. Nếu dùng portable, giải nén toàn bộ gói mới vào thư mục riêng rồi chạy bản đó.
-5. Xác nhận phiên bản mới trên Home.
-6. Kiểm tra lại đầu ra thực tế phía người xem trước buổi thuyết trình có lời nhắc riêng tiếp theo.
+1. Trên Trang chủ hoặc **Cài đặt > Dữ liệu**, chọn **Kiểm tra cập nhật**.
+2. Nếu có bản mới, chọn **Cập nhật v...**. Ứng dụng tải bộ cài chính thức trực tiếp qua HTTPS, không mở trình tải của browser như IDM, rồi đối chiếu SHA-256 trong thông tin tài sản phát hành GitHub.
+3. Khi sẵn sàng, chọn **Cài bản cập nhật**. Lưu file đang sửa và dừng ghi âm khi được yêu cầu. QuietShare đóng, cập nhật thư mục ứng dụng hiện tại rồi mở lại.
+4. Cả bản cài và portable giữ lời nhắc, cài đặt và các tệp người dùng khác. Chỉ cài khi bạn chủ động chọn thao tác cài.
+5. Kiểm tra phiên bản mới trên Home và kiểm tra lại màn người xem trước buổi thuyết trình tiếp theo.
 
-Nâng cấp bằng bộ cài giữ lời nhắc đã lưu. Với tài liệu quan trọng, duy trì bản sao riêng theo cách sao lưu thông thường của bạn.
+QuietShare kiểm tra GitHub khoảng 8 giây sau khi mở và mỗi 6 giờ. Bản mới được báo qua tiêu đề cửa sổ và taskbar, không chèn popup làm gián đoạn. Lỗi mạng hoặc xác minh giữ nguyên ứng dụng hiện tại. Dùng **Thử kiểm tra lại** để thử tiếp. Bản v0.25.0 cần cài v0.26.0 hoặc giải nén toàn bộ ZIP portable một lần để có updater. Với tài liệu quan trọng, duy trì bản sao riêng theo cách sao lưu thông thường của bạn.
 
 ### Gỡ ứng dụng
 
@@ -572,6 +571,12 @@ Các điều kiện này không chứng minh dây hoặc máy chiếu bị hỏn
 Windows nhận loại trừ capture, WGC đạt xác minh và đầu nhận vật lý được xác minh là ba trạng thái riêng. Khung này cho thấy luồng QuietShare đang gửi. Nó không xác nhận hình ảnh thực tế trên máy chiếu, TV hay máy của người dự họp.
 
 Tab có nhãn **Đang chia sẻ** tiếp tục lên màn đích khi bạn xem tab khác. Đầu ra dừng nếu tab đó bị đóng hoặc mất kết nối. Chia sẻ chỉ gửi hình ảnh.
+
+### Edge, Canva và trò chơi toàn màn hình
+
+Với cửa sổ Microsoft Edge bên ngoài, chọn **Ứng dụng**, rồi chọn cửa sổ Edge. Chế độ này thu nội dung đang hiện trong cửa sổ đã chọn. Chuyển tab Edge sẽ đổi nội dung được gửi. **Tab web** chỉ chọn tab bên trong QuietShare và giữ tab đó làm nguồn khi bạn xem các tab QuietShare khác.
+
+v0.26.0 phục hồi gián đoạn capture ngắn lúc cửa sổ đã chọn vào hoặc thoát toàn màn hình. Phục hồi bám đúng mã cửa sổ cũ, có thể tạm đứng hoặc trống hình và không đổi sang thu toàn màn hình. Thu nhỏ, đóng, thay hoặc ẩn cửa sổ quá lâu vẫn làm dừng chia sẻ. Nếu Canva mở cửa sổ trình chiếu khác, dùng **Đổi nguồn** để chủ động chọn cửa sổ mới. Lỗi bảo vệ, GPU hoặc cấu hình màn hình vẫn dừng theo quy tắc hiện có. Kiểm tra xem trước và đầu nhận thực tế sau khi chuyển. Thay đổi phục hồi này không xác lập rằng phiên Canva/Logiscool đã đăng nhập hoặc cấu hình hai màn vật lý đã được thử.
 
 ### Tìm phần xem trước luồng đang gửi
 
