@@ -161,6 +161,10 @@ Busy web metadata updates are grouped. Hidden web pages do not relayout the acti
 
 Cập nhật trạng thái web liên tục được gom lại. Web ẩn không dàn lại vùng đọc đang dùng. Tab nền được yêu cầu nghỉ, có phương án yêu cầu bộ nhớ thấp khi runtime từ chối nghỉ và hỗ trợ API này. Quay lại sẽ phục hồi hoạt động bình thường. Tab và nội dung ô nhập chưa gửi được giữ. Đây không phải giới hạn RAM cố định.
 
+In v0.26.1, shared tabs inside QuietShare use a bundled Rust base64 decoder to reduce image-processing CPU time. It preserves the legacy Windows decoder for unsupported input. This change does not alter external Edge window capture or establish a particular FPS. End users do not need to install Rust or an extra Rust DLL.
+
+Từ v0.26.1, tab chia sẻ bên trong QuietShare dùng bộ giải mã base64 Rust tích hợp để giảm thời gian CPU xử lý ảnh. Đầu vào không được hỗ trợ vẫn dùng bộ giải mã Windows cũ. Thay đổi này không đổi capture cửa sổ Edge bên ngoài và không xác lập một mức FPS. Người dùng không cần cài Rust hoặc DLL Rust riêng.
+
 To release more RAM, choose **Browser > overflow > Deep sleep background tabs** and confirm. Save unsent forms first. Eligible background controllers close, while tab addresses/titles/zoom stay in this session. Audible or microphone/camera tabs are retained. Reopening reloads the page and runs fresh verification. Form contents, scroll and navigation history may be lost.
 
 Muốn giải phóng thêm RAM, chọn **Trình duyệt > menu thêm > Cho tab nền nghỉ sâu** rồi xác nhận. Lưu ô nhập chưa gửi trước. Phần chạy của tab nền đủ điều kiện được đóng, địa chỉ/tên/zoom vẫn giữ trong phiên. Tab phát âm thanh hoặc được cấp micro/camera được giữ. Mở lại sẽ tải trang và xác minh mới. Nội dung ô nhập, vị trí cuộn và lịch sử điều hướng có thể mất.

@@ -4,6 +4,7 @@ vendor/
 artifacts/
 __pycache__/
 *.pyc
+rust/**/target/
 
 # Runtime distribution and separately published installer
 dist/*

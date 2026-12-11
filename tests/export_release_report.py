@@ -8,7 +8,7 @@ import shutil
 import subprocess
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = '0.26.0'
+VERSION = '0.26.1'
 
 def sha256(path):
     return hashlib.sha256((ROOT / path).read_bytes()).hexdigest()
@@ -42,6 +42,7 @@ def main():
     handoff = read('update-handoff.json')
     edge = read('qa-edge-fullscreen/edge-wgc-fullscreen.json')
     edge_binding = read('qa-edge-fullscreen/edge-wgc-source.json')
+    decoder = read('qa-tab-decoder/tab-decoder-regression.json')
     documentation = read('docs-regression.json')
     manuals = read('manuals-regression.json')
     scrollbar = read('scrollbar-check.json')
@@ -69,6 +70,12 @@ def main():
     assert edge['errors']==0 and edge['sameWindow'] and edge['recoveredExpectedPixel'] and edge['capturedFrames']>0
     for path, expected in edge_binding['sourceSha256'].items():
         assert sha256(path)==expected, path
+    assert decoder['failed']==0 and decoder['passed']>2000 and all(decoder['rustChecks'].values())
+    assert decoder['pipeline']['failed']==0 and all(0<item['rustCombinedMs']<item['combinedMs'] for item in decoder['pipeline']['cases'])
+    for path, expected in decoder['sourceSha256'].items():
+        assert sha256(path)==expected, path
+    assert sha256('artifacts/qa-tab-decoder/tab-decoder-regression.exe')==decoder['fixtureSha256']
+    assert sha256('build/rust-tab-decoder/release/libquietshare_tab_decoder.a')==decoder['librarySha256']
     assert documentation['failed']==manuals['failed']==0 and manuals['version']==VERSION
     for path, expected in documentation['sourceSha256'].items():
         assert sha256(path)==expected, path
@@ -107,6 +114,7 @@ def main():
         ('qa-mirror-window-guard', 'mirror-window-guard-regression', 'mirror_window_guard_regression.cpp'),
         ('qa-projection-notice', 'projection-notice-regression', 'projection_notice_regression.cpp'),
         ('qa-updater', 'updater-regression', 'updater_regression.cpp'),
+        ('qa-tab-decoder','tab-decoder-regression','tab_decoder_regression.cpp'),
         ('qa-reading-meeting', 'reading-meeting-regression', 'reading_meeting_regression.cpp'),
         ('qa-speech', 'speech-runtime-regression', 'speech_runtime_regression.cpp'),
         ('qa-workspace-profiles','workspace-profiles-regression','workspace_profiles_regression.cpp')):
@@ -138,6 +146,7 @@ def main():
         ('Source window / geometry / native move and resize guard','qa-mirror-window-guard/mirror-window-guard-regression.json'),
         ('Projection interruption / native shell notice','qa-projection-notice/projection-notice-regression.json'),
         ('Official update metadata / direct setup download / SHA-256 / cancellation','qa-updater/updater-regression.json'),
+        ('Rust tab decoder / exact legacy parity / ABI boundaries / native benchmarks','qa-tab-decoder/tab-decoder-regression.json'),
         ('Native UI / fixtures / DPAPI / resources','local-qa-report.json'),
         ('Release PE / imports / embedded payloads','release-inventory.json'),
         ('Shipping EXE / script lifecycle','lifecycle-check.json'),
@@ -189,6 +198,7 @@ def main():
               'longSession':{'status':'NOT RUN','reason':'No new physical receiver or long session soak requested; historical v0.9.1 soak is excluded from current release evidence and counts'},
               'sourceWindowGuard':guard,
               'externalEdgeFullscreen':{'observation':edge,'bindings':edge_binding},
+              'rustTabDecoder':decoder,
               'optionalSpeech':read('qa-speech/speech-runtime-regression.json'),
               'readingMeetingResources':reading_meeting.get('metrics',{}),
               'listedVideoControllers':controllers,

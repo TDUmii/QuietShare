@@ -9,6 +9,8 @@ $projectRoot = Split-Path $PSScriptRoot -Parent
 $output = Join-Path $projectRoot 'artifacts\qa-projection-notice'
 New-Item -ItemType Directory -Path $output -Force | Out-Null
 $compiler = Join-Path $CompilerRoot 'g++.exe'
+& (Join-Path $projectRoot 'prepare-rust.ps1')
+$rustLibrary = Join-Path $projectRoot 'build\rust-tab-decoder\release\libquietshare_tab_decoder.a'
 $previousPath = $env:PATH
 $env:PATH = $CompilerRoot + ';' + $env:PATH
 Push-Location $projectRoot
@@ -18,9 +20,9 @@ try {
         'src/Documents.cpp' 'src/DocumentBar.cpp' 'src/DocumentHost.cpp' 'src/Viewers.cpp' 'src/Mirror.cpp' 'src/MeetingRecorder.cpp' 'src/MeetingTranscriber.cpp' 'src/SpeechRuntime.cpp' `
         '-Ivendor/webview2/build/native/include' '-Ivendor/viewers/scintilla/include' `
         '-Ivendor/viewers/lexilla/include' '-Ivendor/viewers/pdfium/include' `
-        '-o' (Join-Path $output 'projection-notice-regression.exe') `
+        $rustLibrary '-o' (Join-Path $output 'projection-notice-regression.exe') `
         '-lcomctl32' '-ldwmapi' '-lcrypt32' '-lshell32' '-luser32' '-lgdi32' '-luxtheme' '-lcomdlg32' `
-        '-lwindowscodecs' '-lole32' '-luuid' '-lmsimg32' '-lgdiplus' '-ld3d11' '-ldxgi' '-lruntimeobject' '-lsapi' '-lwinhttp' '-ladvapi32'
+        '-lwindowscodecs' '-lole32' '-luuid' '-lmsimg32' '-lgdiplus' '-ld3d11' '-ldxgi' '-lruntimeobject' '-lsapi' '-lwinhttp' '-ladvapi32' '-lkernel32' '-lntdll' '-luserenv' '-lws2_32' '-ldbghelp' '-lsynchronization'
     if ($LASTEXITCODE) { throw 'Projection notice regression compilation failed.' }
     & (Join-Path $output 'projection-notice-regression.exe') | Out-File -LiteralPath (Join-Path $output 'projection-notice-regression.json') -Encoding ascii
     if ($LASTEXITCODE) { throw 'Projection notice regression failed.' }

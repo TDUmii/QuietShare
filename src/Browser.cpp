@@ -1,4 +1,5 @@
 #include "Browser.h"
+#include "TabDecoder.h"
 #include "DiagnosticHistory.h"
 #include "Privacy.h"
 #include <WebView2.h>
@@ -773,19 +774,7 @@ bool Browser::CaptureTabFrame(unsigned id,std::function<void(std::vector<unsigne
             std::vector<unsigned char> jpeg;
             auto current=weak.lock();
             if(current&&current->capturePinned&&current->generation==generation&&current->captureEpoch==epoch&&SUCCEEDED(hr)&&json){
-                // CDP supplies one flat data field containing standard base64.
-                const wchar_t* field=wcsstr(json,L"\"data\"");
-                const wchar_t* colon=field?wcschr(field+6,L':'):nullptr;
-                const wchar_t* start=colon?wcschr(colon+1,L'"'):nullptr;
-                const wchar_t* end=start?wcschr(++start,L'"'):nullptr;
-                if(end&&end>start&&end-start<=12*1024*1024){
-                    DWORD length=static_cast<DWORD>(end-start),bytes=0;
-                    if(CryptStringToBinaryW(start,length,CRYPT_STRING_BASE64,nullptr,&bytes,nullptr,nullptr)&&bytes){
-                        jpeg.resize(bytes);
-                        if(!CryptStringToBinaryW(start,length,CRYPT_STRING_BASE64,jpeg.data(),&bytes,nullptr,nullptr))jpeg.clear();
-                        else jpeg.resize(bytes);
-                    }
-                }
+                jpeg=DecodeTabFrameData(json);
             }
             callback(std::move(jpeg));
             return S_OK;

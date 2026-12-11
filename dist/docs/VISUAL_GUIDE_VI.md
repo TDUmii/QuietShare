@@ -1,6 +1,6 @@
 # QuietShare - Hướng dẫn bằng hình ảnh (Tiếng Việt)
 
-Ứng dụng hiện tại: QuietShare 0.26.0. Các ảnh bên dưới giữ nguyên ấn bản lịch sử 0.25.0. Xem nút cập nhật mới và phục hồi toàn màn hình trong [hướng dẫn hiện tại](USER_GUIDE.md).
+Ứng dụng hiện tại: QuietShare 0.26.1. Các ảnh bên dưới giữ nguyên ấn bản lịch sử 0.25.0. Xem cập nhật trong ứng dụng, phục hồi toàn màn hình và bộ giải mã Rust cho tab nội bộ trong [hướng dẫn hiện tại](USER_GUIDE.md).
 
 > **Phiên bản ảnh:** QuietShare 0.25.0, chụp từ bài kiểm thử UI ngày 22/11/2026. Các **khung đỏ đánh số** được thêm vào sau khi chụp để chỉ vị trí nhấn. Tùy kích thước cửa sổ, ngôn ngữ và phiên bản, vị trí nút có thể thay đổi. Các ảnh không phải giao diện giả lập.
 

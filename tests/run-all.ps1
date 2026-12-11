@@ -9,6 +9,7 @@ if (!$CompilerRoot) {
 $previousPath = $env:PATH
 $env:PATH = $CompilerRoot + ';' + $env:PATH
 try {
+& (Join-Path $PSScriptRoot 'run-tab-decoder.ps1') -CompilerRoot $CompilerRoot
 & (Join-Path $PSScriptRoot 'run-updater.ps1') -CompilerRoot $CompilerRoot -Live
 & (Join-Path $PSScriptRoot 'run-preferences.ps1') -CompilerRoot $CompilerRoot
 & (Join-Path $PSScriptRoot 'run-workspace.ps1') -CompilerRoot $CompilerRoot

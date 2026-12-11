@@ -1,14 +1,14 @@
 # Build from source / Biên dịch từ mã nguồn
 
-QuietShare is a native C++17 Windows x64 application. End users can use the [prebuilt releases](https://github.com/TDUmii/QuietShare/releases/latest).
+QuietShare is a native C++17 Windows x64 application with a statically linked Rust decoder for internal-tab base64 images. End users can use the [prebuilt releases](https://github.com/TDUmii/QuietShare/releases/latest) without installing Rust or a Rust DLL.
 
-- Development requires Windows, Python 3 and a compatible MinGW-w64 toolchain.
+- Development requires Windows, Python 3, a compatible MinGW-w64 toolchain and Rust 1.87 or later using the `x86_64-pc-windows-gnu` toolchain.
 - The existing build uses GCC 13.1.0.
 - Dependency bootstrap needs internet and checks pinned hashes.
 
-QuietShare là ứng dụng Windows x64 viết bằng C++17 native. Người dùng có thể tải [bản dựng sẵn](https://github.com/TDUmii/QuietShare/releases/latest).
+QuietShare là ứng dụng Windows x64 viết bằng C++17 native, liên kết tĩnh bộ giải mã Rust cho ảnh base64 của tab nội bộ. Người dùng tải [bản dựng sẵn](https://github.com/TDUmii/QuietShare/releases/latest) không cần cài Rust hoặc DLL Rust riêng.
 
-- Phát triển cần Windows, Python 3 và MinGW-w64 tương thích.
+- Phát triển cần Windows, Python 3, MinGW-w64 tương thích và Rust từ 1.87 với toolchain `x86_64-pc-windows-gnu`.
 - Quy trình hiện tại dùng GCC 13.1.0.
 - Chuẩn bị thư viện cần mạng và kiểm tra hash đã ghim.
 
@@ -19,6 +19,9 @@ Use a Git checkout with release tags. From the repository root in PowerShell, se
 Dùng bản Git checkout có các tag phát hành. Tại thư mục gốc dự án trong PowerShell, sửa đường dẫn compiler theo máy rồi chạy:
 
 ```powershell
+rustup toolchain install stable-x86_64-pc-windows-gnu --component rustfmt --component clippy
+$env:RUSTUP_TOOLCHAIN = 'stable-x86_64-pc-windows-gnu'
+.\prepare-rust.ps1 -Check
 .\build.ps1 -CompilerRoot 'C:\path\to\mingw64\bin'
 .\tests\run-all.ps1 -CompilerRoot 'C:\path\to\mingw64\bin'
 python -B tests\docs_regression.py
@@ -27,11 +30,13 @@ python -B tests\portable_regression.py
 ```
 
 - The build produces the application, installer and a separate QA executable.
+- `prepare-rust.ps1 -Check` runs formatting, Clippy with warnings as errors, Rust tests and the locked release build. `build.ps1` also builds the static decoder. `tests/run-tab-decoder.ps1` compares native outputs and performance against the legacy Windows decoder.
 - GUI checks run sequentially against owned processes and isolated profiles.
 - Packaging requires current validation evidence and creates the portable ZIP.
 - Test reports and profiles remain in ignored local build/artifact folders, outside release payloads.
 
 - Quy trình tạo ứng dụng, bộ cài và EXE QA riêng.
+- `prepare-rust.ps1 -Check` chạy định dạng, Clippy coi cảnh báo là lỗi, kiểm thử Rust và build release theo tệp khóa. `build.ps1` cũng dựng bộ giải mã tĩnh. `tests/run-tab-decoder.ps1` so đầu ra và hiệu năng native với bộ giải mã Windows cũ.
 - Kiểm tra GUI chạy tuần tự trên tiến trình tự tạo và hồ sơ tách biệt.
 - Đóng gói yêu cầu bằng chứng kiểm tra còn khớp và tạo ZIP portable.
 - Báo cáo/hồ sơ kiểm thử giữ trong thư mục build/artifact cục bộ được bỏ qua, không đưa vào bản phát hành.
@@ -94,6 +99,22 @@ SVG ghi commit nhánh main và issue/PR được mở trong 30 ngày, theo giờ
 For a bounded local browser resource workload, run `python -B tests/browser_resource_benchmark.py --check --deep-sleep --output artifacts/browser-resource-regression.json`. The shipping EXE uses real WGC verification and an isolated profile. No personal tabs are inspected. CPU is reported as percent of one logical core. Private bytes measure committed process memory, while summed working sets can include shared pages. Neither metric measures GPU memory. Compare the same script, host and workload across binaries. A synthetic feed is not an authenticated Threads benchmark.
 
 Đo trình duyệt cục bộ bằng lệnh trên. Bản chạy dùng WGC thực và hồ sơ riêng, không đọc tab cá nhân. CPU tính theo một lõi logic. Private bytes là bộ nhớ tiến trình đã cấp, tổng working set có thể đếm trùng trang dùng chung. Hai số này không đo bộ nhớ GPU. So cùng script, máy và dữ liệu giữa các bản. Feed giả lập không đại diện phiên Threads đã đăng nhập.
+
+## Rust tab decoder measurements / Đo bộ giải mã tab Rust
+
+v0.26.1 moves only base64 decoding of shared QuietShare browser-tab images into Rust. The C ABI receives caller-owned UTF-16 input and byte output buffers. Standard CDP payloads use `base64-simd`, with runtime CPU detection. Inputs outside that decoder's supported form retain the legacy Windows decoder. The Win32 interface, WebView2 lifecycle, JPEG decoder, external Edge WGC capture, privacy checks and GPU renderer stay in C++ and Windows components.
+
+v0.26.1 chỉ chuyển giải mã base64 của ảnh tab trình duyệt QuietShare đang chia sẻ sang Rust. C ABI nhận bộ đệm đầu vào UTF-16 và đầu ra byte do phía gọi sở hữu. Dữ liệu CDP chuẩn dùng `base64-simd`, tự nhận khả năng CPU lúc chạy. Đầu vào ngoài dạng được hỗ trợ vẫn dùng bộ giải mã Windows cũ. Giao diện Win32, vòng đời WebView2, giải mã JPEG, capture WGC của Edge bên ngoài, kiểm tra bảo vệ và renderer GPU vẫn dùng C++ và thành phần Windows.
+
+| Synthetic workload / Tải giả lập | Previous C++ / C++ trước | Rust path / Luồng Rust |
+|---|---:|---:|
+| 1080p base64 kernel, C ABI and caller allocations included / Bộ giải mã base64 1080p, gồm C ABI và cấp bộ đệm | 10.82 ms | 2.17 ms |
+| 1080p base64 plus WIC JPEG decode / Base64 và giải mã JPEG WIC 1080p | 23.89 ms | 15.78 ms |
+| 4K base64 plus WIC JPEG decode / Base64 và giải mã JPEG WIC 4K | 100.34 ms | 64.66 ms |
+
+These are local median measurements over seven rounds using synthetic noisy images. They exclude CDP screenshot capture, GPU presentation and a physical receiver. The roughly fivefold kernel result is not an application-wide speedup or an FPS claim. Run the same workloads and toolchains when comparing another host.
+
+Đây là trung vị bảy lượt đo cục bộ bằng ảnh nhiễu giả lập. Số đo không gồm CDP chụp ảnh, trình chiếu GPU hoặc đầu nhận vật lý. Kết quả bộ giải mã khoảng năm lần không phải mức tăng tốc toàn ứng dụng hay cam kết FPS. Dùng cùng tải và toolchain khi so trên máy khác.
 
 ## Optional speech runtime / Bộ nhận dạng tùy chọn
 

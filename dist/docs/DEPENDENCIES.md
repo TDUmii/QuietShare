@@ -10,10 +10,15 @@ QuietShare kèm thành phần native cho icon, sửa code, dựng PDF và trình
 | Scintilla and Lexilla | Code editor and syntax coloring / Trình sửa code và màu cú pháp |
 | PDFium | PDF viewing and text access / Xem PDF và đọc lớp chữ |
 | Microsoft WebView2 Loader | Optional embedded browser / Trình duyệt nhúng tùy chọn |
+| Rust `base64-simd` 0.8.0, `vsimd` 0.8.0 and `outref` 0.5.2 | Statically linked internal-tab base64 decoder / Bộ giải mã base64 tab nội bộ liên kết tĩnh |
 
 The shared [WebView2 Evergreen Runtime](https://developer.microsoft.com/en-us/microsoft-edge/webview2/) is a separate prerequisite for browsing. Offline file readers do not require it.
 
 [WebView2 Evergreen Runtime](https://developer.microsoft.com/en-us/microsoft-edge/webview2/) dùng chung được cài riêng cho trình duyệt. Trình đọc file offline không cần thành phần này.
+
+The Rust decoder is compiled into QuietShare.exe. End users install neither Rust nor a separate Rust DLL. Developers need Rust 1.87 or later with the GNU Windows x64 toolchain matching MinGW-w64. `rust/tab-decoder/Cargo.lock` pins all three MIT-licensed decoder crates. The bundled notices also cover the Rust standard library and its applicable licenses.
+
+Bộ giải mã Rust được biên dịch vào QuietShare.exe. Người dùng không cần cài Rust hoặc DLL Rust riêng. Người phát triển cần Rust từ 1.87 với toolchain GNU Windows x64 khớp MinGW-w64. `rust/tab-decoder/Cargo.lock` ghim ba crate giải mã có giấy phép MIT. Thông báo đi kèm cũng bao gồm thư viện chuẩn Rust và các giấy phép áp dụng.
 
 - Read [THIRD-PARTY.md](../THIRD-PARTY.md) and the bundled dependency notices for the original license texts.
 - Legal notices retain their original language and wording.

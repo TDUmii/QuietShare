@@ -129,7 +129,13 @@ def main():
     actual = Counter(datetime.fromisoformat(date).astimezone(updated.tzinfo).date() for date in dates)
     check("commit chart matches its recorded Git revision", [actual[day] for day in days] == snapshot["commits"])
     notice = subprocess.run(["git", "show", "v0.14.0:THIRD-PARTY.md"], check=True, capture_output=True).stdout
-    check("original legal text preserved", notice.replace(b"\r\n", b"\n") == (ROOT / "THIRD-PARTY.md").read_bytes().replace(b"\r\n", b"\n"))
+    current_notice = (ROOT / "THIRD-PARTY.md").read_bytes().replace(b"\r\n", b"\n")
+    original_notice = notice.replace(b"\r\n", b"\n")
+    check("original legal text preserved", current_notice.startswith(original_notice))
+    rust_notice = current_notice[len(original_notice):].decode("utf-8")
+    check("Rust dependency notices are appended with versions and copyright", all(value in rust_notice for value in (
+        "base64-simd 0.8.0", "vsimd 0.8.0", "outref 0.5.2", "Copyright (c) 2021 Nugine",
+        "Copyright (c) 2022 Nugine", "The Rust Project Contributors", "Permission is hereby granted")))
     if "--dist" in sys.argv:
         for name in DOCS + PDFS + VISUAL_IMAGES + ["docs/quietshare-home.png", "docs/readme-banner.svg", "docs/project-status.svg"]:
             source = (ROOT / name).read_bytes()

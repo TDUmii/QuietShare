@@ -14,7 +14,7 @@ A Windows companion for scripts, documents and web browsing. Smart Mirror sends 
 
 ![QuietShare Home / Trang chủ QuietShare](docs/quietshare-home.png)
 
-**v0.26.0:** fullscreen window recovery and in-app updates. / Phục hồi cửa sổ toàn màn hình, cập nhật trong ứng dụng.
+**v0.26.1:** Rust-optimized base64 for shared QuietShare tabs. / Rust tối ưu base64 của tab QuietShare chia sẻ.
 
 ## 🚀 Get started / Bắt đầu
 
@@ -40,9 +40,9 @@ A Windows companion for scripts, documents and web browsing. Smart Mirror sends 
 
   **Dễ đọc hơn:** mười theme, màu riêng và ba hồ sơ. Cài đặt có nút nhóm trực tiếp. Hộp mở tệp có tìm tên, bốn kiểu sắp xếp và danh sách gọn/chi tiết.
 
-- **Browse when needed:** optional WebView2, 8 tabs and manual deep sleep to release background RAM. Reopen a sleeping tab to reload it. Diagnostics exports 100 recent error codes as JSON. Browsing starts disabled.
+- **Browse when needed:** optional WebView2, 8 tabs and manual background-tab sleep. Reopen to reload. Diagnostics exports 100 error codes as JSON. Browsing starts disabled. Internal-tab decoding uses bundled Rust, without installing Rust.
 
-  **Duyệt web khi cần:** WebView2 tùy chọn, 8 tab và nghỉ sâu chủ động để giải phóng RAM tab nền. Chọn lại để tải trang. Chẩn đoán xuất 100 mã lỗi gần nhất ra JSON. Mở ứng dụng luôn tắt trình duyệt.
+  **Duyệt web khi cần:** WebView2 tùy chọn, 8 tab và nghỉ sâu giải phóng RAM. Chọn lại để tải. Chẩn đoán xuất 100 mã lỗi gần nhất ra JSON. Mở ứng dụng luôn tắt trình duyệt. Rust tích hợp giải mã tab nội bộ, không cần cài riêng.
 
 - **Record and transcribe:** optional offline Whisper (Small by default), English/Vietnamese, editable timed notes and TXT/VTT/minutes export. Import Teams/Zoom/Meet transcripts for speaker names.
 
