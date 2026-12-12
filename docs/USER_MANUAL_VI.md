@@ -2,7 +2,7 @@
 
 > **Có hướng dẫn bằng ảnh:** [Xem 8 ảnh chụp giao diện có đánh số và khoanh đỏ](VISUAL_GUIDE_VI.md).
 
-Ấn bản tiếng Việt - QuietShare v0.26.4
+Ấn bản tiếng Việt - QuietShare v0.26.5
 
 Đọc, chuẩn bị và thuyết trình với lời nhắc riêng trên Windows.
 
@@ -570,7 +570,7 @@ Các điều kiện này không chứng minh dây hoặc máy chiếu bị hỏn
 3. Bấm **Đổi nguồn** trong phiên để chuyển. Bấm **Hủy** trước khi xác nhận để giữ nguồn đang phát. Để chiếu một tab khác, mở tab đó, chọn **Chia sẻ tab này** trong menu trình duyệt và xác nhận.
 4. Chọn **Hướng xử lý** để đọc thao tác ứng với mã lỗi. Chức năng này giữ nguyên các kiểm tra bảo vệ và không tự bật lại đầu ra.
 5. **Hiện xem trước / Ẩn xem trước** điều khiển khung xem các hình đã được QuietShare gửi thành công. Khung dùng lại tài nguyên GPU của luồng chiếu, tối đa 10 FPS. Không tạo phiên capture riêng hay lưu file ảnh.
-6. Khi ẩn hoặc thu nhỏ cửa sổ, khung không tiếp tục dựng hình. Dừng chiếu, lỗi bảo vệ hoặc xác minh mới sẽ xóa hình cũ. Nếu bộ dựng xem trước lỗi, luồng chiếu công khai vẫn hoạt động độc lập và không thử lại liên tục.
+6. Khi ẩn hoặc thu nhỏ cửa sổ điều khiển QuietShare, khung xem trước tạm ngừng dựng hình. Dừng chiếu, lỗi bảo vệ hoặc xác minh mới sẽ xóa hình cũ. Nếu bộ dựng xem trước lỗi, luồng chiếu công khai vẫn hoạt động độc lập và không thử lại liên tục.
 
 Windows nhận loại trừ capture, WGC đạt xác minh và đầu nhận vật lý được xác minh là ba trạng thái riêng. Khung này cho thấy luồng QuietShare đang gửi. Nó không xác nhận hình ảnh thực tế trên máy chiếu, TV hay máy của người dự họp.
 
@@ -580,7 +580,11 @@ Tab có nhãn **Đang chia sẻ** tiếp tục lên màn đích khi bạn xem ta
 
 Với cửa sổ Microsoft Edge bên ngoài, chọn **Cửa sổ**, rồi chọn cửa sổ Edge. Chế độ này thu nội dung đang hiện trong cửa sổ đã chọn. Chuyển tab Edge sẽ đổi nội dung được gửi. **Tab nội bộ** chỉ chọn tab bên trong QuietShare và giữ tab đó làm nguồn khi bạn xem các tab QuietShare khác.
 
-v0.26.0 phục hồi gián đoạn capture ngắn lúc cửa sổ đã chọn vào hoặc thoát toàn màn hình. Phục hồi bám đúng mã cửa sổ cũ, có thể tạm đứng hoặc trống hình và không đổi sang thu toàn màn hình. Thu nhỏ, đóng, thay hoặc ẩn cửa sổ quá lâu vẫn làm dừng chia sẻ. Nếu Canva mở cửa sổ trình chiếu khác, dùng **Đổi nguồn** để chủ động chọn cửa sổ mới. Lỗi bảo vệ, GPU hoặc cấu hình màn hình vẫn dừng theo quy tắc hiện có. Kiểm tra xem trước và đầu nhận thực tế sau khi chuyển. Thay đổi phục hồi này không xác lập rằng phiên Canva/Logiscool đã đăng nhập hoặc cấu hình hai màn vật lý đã được thử.
+**Lỡ thu nhỏ cửa sổ đang chia sẻ?** Từ v0.26.5, QuietShare tự phát âm báo Windows và thử hiện lại đúng cửa sổ đó. Nếu cửa sổ chỉ ẩn thoáng qua khi vào hoặc thoát toàn màn hình, ứng dụng chờ 1,5 giây trước khi báo. Muốn chủ động thu nhỏ cửa sổ nguồn, hãy chọn **Dừng** trước.
+
+Đầu ra và khung xem trước tạm đen trong lúc chờ. Nếu ứng dụng vẫn ẩn, mở lại đúng cửa sổ cũ hoặc quay về màn hình nền ảo chứa nó để chiếu tiếp. Bạn không cần chọn lại nguồn hay màn đích. Kiểm tra âm lượng hệ thống Windows nếu không nghe tiếng báo.
+
+QuietShare không tự chuyển sang chia sẻ cả màn hình. Nếu Canva mở cửa sổ mới, dùng **Đổi nguồn**. Đóng hoặc thay thế cửa sổ, mất bảo vệ, lỗi GPU hoặc thay đổi cấu hình màn hình vẫn có thể kết thúc phiên. Hãy kiểm tra hình ảnh thực tế ở phía người xem.
 
 v0.26.2 xử lý capture cửa sổ ngoài khi Windows báo có khung hình mới, dùng thời điểm chờ chính xác theo giới hạn 15/30/60 FPS đã chọn. Cách này giảm việc hỏi capture lặp lại lúc slide đứng yên và điều chỉnh nhịp chuyển động khi Canva hoặc Logiscool toàn màn hình. Bộ kiểm tra dự phòng 250 ms vẫn kiểm tra an toàn và lấy khung hình đang chờ nếu mất thông báo. Phục hồi đổi kích thước vẫn tiếp tục khi slide sau đó đứng yên. Trước mỗi lần gửi hình, ứng dụng vẫn kiểm tra bảo vệ và danh tính cửa sổ đã chọn. Nếu không thiết lập được thông báo hoặc bộ chờ, ứng dụng dùng cách hỏi định kỳ dự phòng. Độ mượt thực tế tùy nguồn, GPU và màn hình. Không chế độ nào cam kết đạt đúng FPS ghi trên nút.
 
@@ -944,7 +948,7 @@ Windows nhận loại trừ không thay thế được kết quả xác minh th�
 
 ### QS-P025 `window-unavailable`
 
-Cửa sổ đã đóng, bị thu nhỏ hoặc không cấp được khung hình. Khôi phục hoặc mở lại cửa sổ, rồi vào **Chọn nguồn > Cửa sổ** để chọn lại.
+Cửa sổ đã đóng, bị thay thế hoặc không thể dùng làm nguồn. Khi thấy mã này, mở cửa sổ muốn chia sẻ, rồi vào **Chọn nguồn > Cửa sổ** để chọn lại. Nếu chỉ thấy thông báo đang khôi phục, hãy chờ hoặc hiện lại cửa sổ cũ.
 
 ### QS-P099 - lý do chưa biết
 

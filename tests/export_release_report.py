@@ -8,7 +8,7 @@ import shutil
 import subprocess
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = '0.26.4'
+VERSION = '0.26.5'
 
 def sha256(path):
     return hashlib.sha256((ROOT / path).read_bytes()).hexdigest()
@@ -84,6 +84,32 @@ def historical_summary(history):
             f"The {len(cdp['cases'])} Chromium screenshot responses from synthetic pages matched over {cdp['totalPixels']:,} decoded pixels.")
     return '\n\n'.join(lines) if history else ''
 
+def current_edge_guard():
+    """Include the optional live test only when it matches this exact build."""
+    try:
+        receipt = read('qa-edge-window-guard/result.json')
+        paths = ('src/Mirror.cpp', 'src/Mirror.h', 'src/Privacy.cpp', 'tests/mirror_render_regression.cpp')
+        if (receipt['sourceSha256'] != {name: sha256(name) for name in paths}
+                or receipt['fixtureSha256'] != sha256('artifacts/qa-mirror/mirror-render-regression.exe')
+                or receipt['scriptSha256'] != sha256('tests/edge_window_guard_integration.py')):
+            return None
+        runs = receipt['runs']
+        actions = {'systemCommand', 'showMinNoActivate', 'minimize', 'hide'}
+        if [item['mode'] for item in runs] != ['normal', 'fullscreen', 'maximized']:
+            return None
+        for item in runs:
+            if (item['failed'] or not item['sameWindow'] or item['passed'] < 20
+                    or set(item['recoveryMs']) != actions or set(item['postRecoveryFrames']) != actions
+                    or min(item['postRecoveryFrames'].values()) < 5):
+                return None
+        return {'includedInCurrentCounts': False,
+                'reportSha256': sha256('artifacts/qa-edge-window-guard/result.json'),
+                'runs': [{key: item[key] for key in ('mode', 'passed', 'recoveryMs', 'postRecoveryFrames')}
+                         for item in runs]}
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
 def main():
     inventory = read('release-inventory.json')
     production = read('production-integration.json')
@@ -101,6 +127,7 @@ def main():
     navigation_picker = read('navigation-picker-integration.json')
     handoff = read('update-handoff.json')
     history = historical_evidence()
+    edge_guard = current_edge_guard()
     wake = read('qa-frame-wake/frame-wake-regression.json')
     wake_binding = read('qa-frame-wake/frame-wake-source.json')
     decoder = read('qa-tab-decoder/tab-decoder-regression.json')
@@ -261,6 +288,7 @@ def main():
               'nativeSourceBindings':native_bindings,
               'longSession':{'status':'NOT RUN','reason':'No new physical receiver or long session soak requested; historical v0.9.1 soak is excluded from current release evidence and counts'},
               'sourceWindowGuard':guard,
+              'externalWindowRecovery':edge_guard,
               'historicalEvidence':history,
               'rustTabDecoder':decoder,
               'optionalSpeech':read('qa-speech/speech-runtime-regression.json'),
@@ -274,6 +302,14 @@ def main():
                   'default':'Performance 60','wgcProducerRate':'Not forced; profiles cap app polling/copy/render work',
                   'userReportedExtendFpsApprox':60,'physicalExtendIndependentlyVerified':False},
               'screenshots':'Native renderer with synthetic data in a separate QA build; not HTML mockups or receiver evidence'}
+    edge_detail = ''
+    if edge_guard:
+        timing = [value for item in edge_guard['runs'] for name, value in item['recoveryMs'].items() if name != 'hide']
+        edge_detail = (
+            " A separate isolated Edge run restored normal, fullscreen and maximized windows. "
+            f"All nine minimize actions recovered the expected source pixels in {min(timing)} to {max(timing)} ms. "
+            "All three persistent hides recovered after the transition grace period. The page stayed visible and "
+            "continued producing frames. These optional checks use a local animated page and are excluded from the suite total.")
     internal = ROOT/'artifacts/qa-release'
     internal.mkdir(parents=True,exist_ok=True)
     (internal/f'test-evidence-v{VERSION}.json').write_text(json.dumps(evidence,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
@@ -299,6 +335,10 @@ Requires Windows, Python 3, MinGW-w64 GCC 13.1.0 (or compatible x64 toolchain) a
 ```
 
 `run-all.ps1` serializes GUI tests because the product is single-instance. Pixel checks measure edit/read changes in the native tab/toolbar rows below the caption; read-only state and control behavior are checked independently. White PDF paper is preserved and checked separately from the dark shell.
+
+## Shared window recovery
+
+The native test minimizes and hides a separate process's window. It checks the original WGC session, rendered pixels, a single Windows alert request, refusal to restore, later manual recovery and Stop. Alert requests are intercepted. No physical audio output, global keyboard input, authenticated Canva or Logiscool session or audience display was tested.{edge_detail}
 
 ## Automated results
 

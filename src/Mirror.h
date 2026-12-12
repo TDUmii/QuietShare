@@ -101,6 +101,8 @@ public:
     size_t PreviewSurfaceBytes() const;
     std::wstring ErrorCode() const;
     std::wstring Recovery(bool english = false) const;
+    // Brief feedback for a protected external source; no private window title.
+    std::wstring WindowGuardStatus(bool english = false) const;
     std::wstring Status(bool english = false) const;
 private:
     enum class Source { Monitor, Window, Frames };

@@ -12,6 +12,11 @@ import production_integration as api
 U,send=api.USER32,api.send
 U.SetWindowTextW.argtypes=[ctypes.c_void_p,ctypes.c_wchar_p]
 U.SetWindowTextW.restype=ctypes.c_int
+U.CreateWindowExW.argtypes=[api.wintypes.DWORD,ctypes.c_wchar_p,ctypes.c_wchar_p,api.wintypes.DWORD,
+                           ctypes.c_int,ctypes.c_int,ctypes.c_int,ctypes.c_int,
+                           api.wintypes.HWND,api.wintypes.HMENU,api.wintypes.HINSTANCE,ctypes.c_void_p]
+U.CreateWindowExW.restype=api.wintypes.HWND
+U.DestroyWindow.argtypes=[api.wintypes.HWND]
 
 def main():
     checks=[];process=None;window=None
@@ -126,10 +131,30 @@ def main():
         check('reopening the picker requires fresh consent',not U.IsWindowEnabled(ctl(385)))
         cmd(381)
         select_source(0)
-        cmd(382)
-        check('switching to windows requires an explicit selection',not U.IsWindowEnabled(ctl(385)))
+        # Make the window category deterministic without inspecting other apps'
+        # titles. Merely opening the picker must not arm the minimize guard.
+        sample=U.CreateWindowExW(0x08040000,'STATIC','QuietShare source fixture',0x80000000,
+                                  8,8,180,70,None,None,None,None)
+        check('a synthetic external source is available',sample)
+        try:
+            U.ShowWindow(sample,4)
+            cmd(382)
+            check('switching to windows requires an explicit selection',not U.IsWindowEnabled(ctl(385)))
+            hint=api.native.control_text(ctl(388))
+            check('window picker explains the alert and restore before confirmation',
+                  api.visible(ctl(388)) and 'âm báo' in hint and 'hiện lại' in hint)
+            cmd(107)
+            hint=api.native.control_text(ctl(388))
+            check('window guard hint is available in English','alert' in hint and 'reopens' in hint)
+            cmd(107)
+            U.ShowWindow(sample,7)
+            time.sleep(.35)
+            check('a window listed but never shared stays minimized',U.IsIconic(sample) and not q(25))
+        finally:
+            U.DestroyWindow(sample)
         cmd(383)
         check('switching to browser tabs requires an explicit selection',not U.IsWindowEnabled(ctl(385)))
+        check('built-in tabs have no external window warning','âm báo' not in api.native.control_text(ctl(388)))
         cmd(381)
         check('returning to screens clears the previous selection',not U.IsWindowEnabled(ctl(385)))
         select_source(0)

@@ -13,9 +13,9 @@ Both volumes cover installation, daily use, sharing workflows and every projecti
 
 Cả hai quyển đều hướng dẫn cài đặt, sử dụng hằng ngày, các cách chia sẻ và toàn bộ mã lỗi trình chiếu.
 
-The v0.26.4 manuals show how to use the updated Home and Presentation controls. The illustrated guides show the v0.26.4 Windows interface.
+The v0.26.5 guides explain how to keep sharing after accidentally minimizing a window and when to select a new source.
 
-Hướng dẫn v0.26.4 giải thích cách dùng các nút trên Trang chủ và Trình chiếu sau khi thay đổi bố cục. Hướng dẫn bằng ảnh minh họa giao diện Windows của bản v0.26.4.
+Hướng dẫn v0.26.5 giải thích cách chiếu tiếp khi lỡ thu nhỏ cửa sổ và khi nào cần chọn nguồn mới.
 
 | Guide | Hướng dẫn |
 |---|---|

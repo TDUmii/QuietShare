@@ -14,7 +14,9 @@ A Windows companion for scripts, documents and web browsing. Smart Mirror sends 
 
 ![QuietShare Home / Trang chủ QuietShare](docs/quietshare-home.png)
 
-**v0.26.4** - Clearer Home and Presentation controls / Trang chủ và Trình chiếu dễ dùng hơn.
+**v0.26.5** - Minimized shared windows trigger an alert and automatic recovery.
+
+Lỡ thu nhỏ cửa sổ đang chia sẻ, QuietShare báo âm thanh và tự khôi phục.
 
 ## 🚀 Get started / Bắt đầu
 
@@ -36,9 +38,9 @@ A Windows companion for scripts, documents and web browsing. Smart Mirror sends 
 
   **Đọc và chuẩn bị:** chuyển nhanh (Ctrl+K), bộ thuyết trình, lời nhắc, sửa văn bản/code, PDF cuộn liên tục và lời nhắc gắn trang.
 
-- **Make it readable:** ten themes, custom colors and three usage profiles. Settings has direct category buttons. File selection supports name search, four sort criteria and compact/details views.
+- **Appearance and files** - Ten themes, custom colors, three profiles, file search, four sort criteria and compact/details views.
 
-  **Dễ đọc hơn:** mười theme, màu riêng và ba hồ sơ. Cài đặt có nút nhóm trực tiếp. Hộp mở tệp có tìm tên, bốn kiểu sắp xếp và danh sách gọn/chi tiết.
+  **Giao diện và tệp** - Mười chủ đề, màu riêng, ba hồ sơ, tìm tên, bốn kiểu sắp xếp và danh sách gọn/chi tiết.
 
 - **Browse when needed:** optional WebView2, 8 tabs and manual background-tab sleep. Reopen to reload. Diagnostics exports 100 error codes as JSON. Browsing starts disabled. Internal-tab decoding uses bundled Rust, without installing Rust.
 

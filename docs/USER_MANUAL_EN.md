@@ -2,7 +2,7 @@
 
 > **Illustrated walkthrough:** [8 real UI screenshots with numbered red click targets](VISUAL_GUIDE_EN.md).
 
-English edition - QuietShare v0.26.4
+English edition - QuietShare v0.26.5
 
 Read, prepare and present with private notes on Windows.
 
@@ -580,7 +580,11 @@ The tab marked **Sharing** stays on the audience display while you browse other 
 
 For an external Microsoft Edge window, choose **Window**, then select that Edge window. This captures the selected window's active content. Switching its Edge tabs changes the outgoing content. **Built-in tab** selects only a tab inside QuietShare and keeps that selected tab pinned while you browse other QuietShare tabs.
 
-v0.26.0 recovers brief capture interruptions when the selected window enters or leaves fullscreen. Recovery stays on the same window handle and can briefly pause or blank the output. It never switches to the whole screen. A minimized, closed, replaced or persistently hidden window still stops sharing. If Canva opens a different presentation window, explicitly select it with **Change source**. Protection, GPU and display-topology failures retain their normal stops. Check the outgoing preview and the actual receiver after switching. These recovery changes do not establish that an authenticated Canva/Logiscool session or a physical two-display setup has been tested.
+**Minimized the shared window by mistake?** Starting in v0.26.5, QuietShare sounds a Windows alert and tries to restore that window. Brief hides when entering or leaving fullscreen have a silent 1.5-second grace period. Select **Stop** first if you want to keep the source minimized.
+
+The outgoing picture and preview go black while the source is unavailable. If the application stays hidden, show the original window or switch back to its virtual desktop. You can continue with the same source and target. If you hear no alert, check the Windows system sounds volume.
+
+QuietShare never switches to the entire screen by itself. If Canva opens a new window, select it with **Change source**. Closing or replacing the source, a safety or GPU failure, or a display configuration change can still end the session. Check the picture on the audience display.
 
 v0.26.2 processes external-window capture when Windows reports a new frame, with precise deadlines for the selected 15/30/60 FPS cap. This reduces repeated capture polling when a slide is static and helps pace motion in Canva or Logiscool fullscreen. A 250 ms watchdog also checks safety and retrieves pending frames if a notification is missed. Resize recovery continues even when the next slide stays static. Every presentation still checks privacy and the selected window's identity. If event or deadline setup is unavailable, polling remains as a fallback. Actual smoothness depends on the source, GPU and display. No profile guarantees its stated FPS.
 
@@ -944,7 +948,7 @@ This is an unverified status, not a hardware diagnosis.
 
 ### QS-P025 `window-unavailable`
 
-The selected application window closed, was minimized, or could not provide a capture. Restore or reopen it, then select it again under **Choose source > Window**.
+The source closed, was replaced or could not be captured. When this code appears, reopen the window and select it again under **Choose source > Window**. If you only see a recovery message, wait or show the original window.
 
 ### QS-P099 - unknown reason
 

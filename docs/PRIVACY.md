@@ -27,12 +27,16 @@
    Dùng **Dừng/F10** để kết thúc, hoặc **F8** để che nội dung riêng và dừng cả chiếu lẫn cuộn. Cần chủ động bắt đầu lại để tiếp tục chiếu.
 
 - While projecting, the controller stays within the verified source work area.
-- Minimizing it is supported.
+- You can minimize the QuietShare controller. If you minimize the external window being shared, QuietShare requests a Windows alert and tries to restore only that window. Stop sharing first if you want it to stay minimized.
 - QuietShare does not change Windows display mode or automatically move the private window to the audience display.
 
 - Trong khi chiếu, cửa sổ điều khiển được giữ trong vùng làm việc nguồn đã xác minh.
-- Có thể thu nhỏ cửa sổ.
+- Bạn có thể thu nhỏ cửa sổ điều khiển QuietShare. Nếu bạn thu nhỏ cửa sổ ứng dụng đang chia sẻ, QuietShare sẽ phát âm báo Windows và thử khôi phục đúng cửa sổ đó. Hãy bấm **Dừng** trước nếu muốn giữ cửa sổ ở trạng thái thu nhỏ.
 - QuietShare không đổi chế độ màn hình Windows hoặc tự chuyển cửa sổ riêng sang màn hình khán giả.
+
+During recovery, the outgoing picture and preview go black. Edge and other Chromium windows may come to the front so the page can resume rendering. QuietShare keeps checking the original window, process and thread. It never substitutes the desktop or another window. A window hidden by Windows on another virtual desktop stays there. Return to that desktop to continue. Closing the source or failing a safety check ends the session.
+
+Khi khôi phục, đầu ra và khung xem trước tạm chuyển sang màu đen. Edge và các cửa sổ dùng Chromium có thể hiện lên phía trước để trang tiếp tục chạy. QuietShare vẫn kiểm tra đúng cửa sổ, tiến trình và luồng đã chọn, không tự chuyển sang chia sẻ cả màn hình hoặc cửa sổ khác. Nếu Windows ẩn cửa sổ trên màn hình nền ảo khác, hãy quay lại màn hình nền đó để chiếu tiếp. Đóng nguồn hoặc mất điều kiện bảo vệ sẽ kết thúc phiên.
 
 ## Understand the status / Hiểu đúng trạng thái
 
@@ -58,7 +62,7 @@ Bảo vệ phụ thuộc Windows/DWM, Windows Graphics Capture, trình điều k
 - Mất loại trừ, cấu hình màn hình không hợp lệ, lỗi capture/thiết bị, suspend hoặc vùng riêng không còn an toàn sẽ dừng chiếu và khóa nội dung.
 - Ứng dụng không tự chiếu lại sau khi dừng bảo vệ.
 
-An unexpected stop changes the title/status and may flash the taskbar and play a Windows alert. It does not take focus or restore a minimized window.
+An unexpected stop changes the title/status and may flash the taskbar and play a Windows alert. It does not take focus or restore the minimized QuietShare controller.
 
 1. Inspect **Settings > Projection**.
 2. Return to a valid Extend setup. Returning from Duplicate to Extend reselects distinct source/destination displays where available.
@@ -67,7 +71,7 @@ An unexpected stop changes the title/status and may flash the taskbar and play a
 
 A healthy active-session WGC check does not by itself end the session.
 
-Khi dừng ngoài dự kiến, tiêu đề/trạng thái đổi và có thể nháy taskbar, phát âm báo Windows. Ứng dụng không giành focus hoặc mở lại cửa sổ đang thu nhỏ.
+Khi dừng ngoài dự kiến, tiêu đề/trạng thái đổi và có thể nháy taskbar, phát âm báo Windows. Ứng dụng không giành focus hoặc mở lại cửa sổ điều khiển QuietShare đang thu nhỏ.
 
 1. Xem **Cài đặt > Trình chiếu**.
 2. Trở về Extend hợp lệ. Khi đổi Duplicate về Extend, ứng dụng chọn lại nguồn/đích khác nhau nếu có.

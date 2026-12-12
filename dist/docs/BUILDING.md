@@ -32,12 +32,14 @@ python -B tests\portable_regression.py
 - The build produces the application, installer and a separate QA executable.
 - `prepare-rust.ps1 -Check` runs formatting, Clippy with warnings as errors, Rust tests and the locked release build. `build.ps1` also builds the static decoder. `tests/run-tab-decoder.ps1` compares native outputs and performance against the legacy Windows decoder.
 - GUI checks run sequentially against owned processes and isolated profiles.
+- Optionally run `python -B tests/edge_window_guard_integration.py` after the native mirror tests on a Windows machine with Microsoft Edge. It uses a local test page in isolated profiles. It checks outgoing pixels and alert requests without sending global keystrokes or playing a sound.
 - Packaging requires current validation evidence and creates the portable ZIP.
 - Test reports and profiles remain in ignored local build/artifact folders, outside release payloads.
 
 - Quy trình tạo ứng dụng, bộ cài và EXE QA riêng.
 - `prepare-rust.ps1 -Check` chạy định dạng, Clippy coi cảnh báo là lỗi, kiểm thử Rust và build release theo tệp khóa. `build.ps1` cũng dựng bộ giải mã tĩnh. `tests/run-tab-decoder.ps1` so đầu ra và hiệu năng native với bộ giải mã Windows cũ.
 - Kiểm tra GUI chạy tuần tự trên tiến trình tự tạo và hồ sơ tách biệt.
+- Sau khi chạy kiểm tra trình chiếu native trên máy có Microsoft Edge, có thể chạy thêm `python -B tests/edge_window_guard_integration.py`. Bài kiểm tra dùng trang cục bộ trong hồ sơ riêng để kiểm tra hình đầu ra và yêu cầu phát âm báo, không gửi phím toàn hệ thống hoặc phát tiếng thật.
 - Đóng gói yêu cầu bằng chứng kiểm tra còn khớp và tạo ZIP portable.
 - Báo cáo/hồ sơ kiểm thử giữ trong thư mục build/artifact cục bộ được bỏ qua, không đưa vào bản phát hành.
 

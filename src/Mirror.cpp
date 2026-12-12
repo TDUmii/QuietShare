@@ -192,6 +192,49 @@ struct FrameWake
            !PostMessageW(window,MirrorFrameReadyMessage,serial,0))posted=false;
     }
 };
+// Out-of-context notifications run on the registering UI thread. They wake
+// the existing validated Tick path and record destruction. Never change a
+// foreign window's style or trust a delayed event as proof of visibility.
+struct WindowEventWake
+{
+    inline static thread_local WindowEventWake *active=nullptr;
+    HWINEVENTHOOK minimize=nullptr,visibility=nullptr;
+    HWND source=nullptr,owner=nullptr;
+    unsigned serial=0;
+    bool destroyed=false;
+    static void CALLBACK Changed(HWINEVENTHOOK hook,DWORD event,HWND hwnd,LONG object,LONG child,DWORD,DWORD)
+    {
+        auto *watch=active;
+        if(!watch||hwnd!=watch->source||object!=OBJID_WINDOW||child!=CHILDID_SELF||
+           (hook!=watch->minimize&&hook!=watch->visibility))return;
+        // A rapid handle reuse by the same GUI thread must not resurrect the
+        // old selection before the next validation pass.
+        if(event==EVENT_OBJECT_DESTROY)watch->destroyed=true;
+        // A frame notification may already be coalesced while the source is
+        // paused. A visibility change must be able to wake that same session.
+        PostMessageW(watch->owner,MirrorFrameReadyMessage,watch->serial,0);
+    }
+    void Start(HWND target,DWORD process,DWORD thread,const FrameWake &wake)
+    {
+        // With no hook (or a second controller), the watchdog still checks
+        // visibility. Never expand an invalid filter to the whole desktop.
+        if(active||!target||!process||!thread)return;
+        source=target;owner=wake.window;serial=wake.serial;active=this;
+        constexpr DWORD flags=WINEVENT_OUTOFCONTEXT|WINEVENT_SKIPOWNPROCESS;
+        minimize=SetWinEventHook(EVENT_SYSTEM_MINIMIZESTART,EVENT_SYSTEM_MINIMIZEEND,
+                                 nullptr,Changed,process,thread,flags);
+        visibility=SetWinEventHook(EVENT_OBJECT_DESTROY,EVENT_OBJECT_HIDE,
+                                   nullptr,Changed,process,thread,flags);
+    }
+    void Stop()
+    {
+        if(active==this)active=nullptr;
+        if(minimize)UnhookWinEvent(std::exchange(minimize,nullptr));
+        if(visibility)UnhookWinEvent(std::exchange(visibility,nullptr));
+        source=owner=nullptr;serial=0;destroyed=false;
+    }
+    ~WindowEventWake(){Stop();}
+};
 class FrameWakeHandler final : public FrameArrivedHandler
 {
     std::atomic<ULONG> refs{1};
@@ -466,14 +509,21 @@ bool ValidFrameSize(unsigned width,unsigned height)
 {
     return width>0&&height>0&&width<=16384&&height<=16384&&UINT64(width)*height<=40000000;
 }
+enum class WindowVisibility { Visible, Minimized, Hidden, Cloaked };
+WindowVisibility SourceVisibility(HWND window)
+{
+    DWORD cloaked=0;
+    if(FAILED(DwmGetWindowAttribute(window,DWMWA_CLOAKED,&cloaked,sizeof(cloaked)))||cloaked)
+        return WindowVisibility::Cloaked;
+    if(IsIconic(window))return WindowVisibility::Minimized;
+    return IsWindowVisible(window)?WindowVisibility::Visible:WindowVisibility::Hidden;
+}
 DWORD ShareableWindowThread(HWND window,DWORD &process,bool requireVisible=true)
 {
-    if(!IsWindow(window)||IsIconic(window)||GetAncestor(window,GA_ROOT)!=window)return 0;
-    DWORD cloaked=0;
-    if(requireVisible&&(!IsWindowVisible(window)||
-       (SUCCEEDED(DwmGetWindowAttribute(window,DWMWA_CLOAKED,&cloaked,sizeof(cloaked)))&&cloaked)))return 0;
+    if(!IsWindow(window)||GetAncestor(window,GA_ROOT)!=window)return 0;
+    if(requireVisible&&SourceVisibility(window)!=WindowVisibility::Visible)return 0;
     const DWORD thread=GetWindowThreadProcessId(window,&process);
-    return process==GetCurrentProcessId()?0:thread;
+    return !process||process==GetCurrentProcessId()?0:thread;
 }
 struct Capture
 {
@@ -841,8 +891,10 @@ struct MirrorController::Impl : std::enable_shared_from_this<MirrorController::I
     Source kind=Source::Monitor;
     HWND capturedWindow=nullptr;
     DWORD capturedProcess=0,capturedThread=0;
-    ULONGLONG windowPauseAt=0;
-    bool windowBlank=false;
+    ULONGLONG windowPauseAt=0,windowGuardAt=0,windowResumeAt=0,lastWindowAlert=0;
+    bool windowBlank=false,windowRestoreSent=false;
+    unsigned windowFramesToSettle=0;
+    WindowEventWake windowEvents;
     std::wstring sourceId,destinationId;
     MonitorInfo source{},destination{};
     RECT sourceMovementBounds{};
@@ -894,6 +946,7 @@ struct MirrorController::Impl : std::enable_shared_from_this<MirrorController::I
     }
     void DisableFrameWake()
     {
+        windowEvents.Stop();
         if(frameWake){frameWake->enabled=false;frameWake->CloseDeadline();}
         frameWake.reset();CancelFrameDeadline();
     }
@@ -908,6 +961,7 @@ struct MirrorController::Impl : std::enable_shared_from_this<MirrorController::I
         const bool subscribed=capture.AddFrameWake(wake);
         if(!subscribed||epoch!=attempt){wake->enabled=false;return false;}
         frameWake=std::move(wake);
+        if(kind==Source::Window)windowEvents.Start(capturedWindow,capturedProcess,capturedThread,*frameWake);
         frameWake->Signal(); // A static first frame may predate registration.
         return true;
     }
@@ -951,7 +1005,9 @@ struct MirrorController::Impl : std::enable_shared_from_this<MirrorController::I
     {
         DisableFrameWake();
         ++epoch;verified=false;running=false;fps=0;frameCount=0;presentAfter=0;nextFrameAt=0;
-        frameBlankPending=false;windowPauseAt=0;windowBlank=false;
+        frameBlankPending=windowBlank=windowRestoreSent=false;
+        windowPauseAt=windowGuardAt=windowResumeAt=lastWindowAlert=0;
+        windowFramesToSettle=0;
         ResetPreview();
         // Clear revokes output immediately, even when COM teardown is deferred.
         // Release only our own UI thread's request; retain its earlier state.
@@ -1087,6 +1143,92 @@ struct MirrorController::Impl : std::enable_shared_from_this<MirrorController::I
             PostMessageW(privateWindow,MirrorStoppedMessage,stoppedSerial,0);
         }
     }
+    bool SameCapturedWindow() const
+    {
+        DWORD process=0;
+        return !windowEvents.destroyed&&capturedThread&&capturedProcess&&
+            ShareableWindowThread(capturedWindow,process,false)==capturedThread&&process==capturedProcess;
+    }
+    bool RetireHiddenFrames()
+    {
+        // Edge can submit intermediate surfaces even while hidden. Free both
+        // WGC buffers so the first real restored frame has room in the pool.
+        // Drop at most one pool's worth per watchdog pass, without rendering.
+        const auto attempt=epoch;
+        for(int i=0;capture.pool&&i<2;++i)
+        {
+            Com<CaptureFrame> frame;
+            const auto hr=capture.pool->TryGetNextFrame(frame.put());
+            CloseObject(frame.get());
+            if(epoch!=attempt)return false;
+            if(FAILED(hr)){Fail(State::CaptureFailed,"capture-frame",hr);return false;}
+            if(!frame)break;
+        }
+        return true;
+    }
+    bool CheckWindowVisibility()
+    {
+        if(!SameCapturedWindow()){Fail(State::CaptureFailed,"window-unavailable");return false;}
+        const auto visibility=SourceVisibility(capturedWindow);
+        if(visibility==WindowVisibility::Visible)
+        {
+            if(windowPauseAt)
+            {
+                // Keep the pause-start barrier: a static slide's only fresh
+                // frame can already be queued before we see the restored HWND.
+                windowResumeAt=windowGuardAt?Now():0;
+                windowPauseAt=windowGuardAt=0;
+                windowFramesToSettle=windowRestoreSent?3:0;windowRestoreSent=false;
+            }
+            return true;
+        }
+        const auto now=Now();
+        if(!windowPauseAt)
+        {
+            windowPauseAt=now;windowResumeAt=0;windowFramesToSettle=0;presentAfter=CaptureClock();
+            if(!presentAfter){Fail(State::CaptureFailed);return false;}
+            CancelFrameDeadline();
+        }
+        if(!windowBlank){windowBlank=true;frameBlankPending=true;}
+        // Chromium briefly hides its HWND when switching fullscreen styles.
+        // Only an actual minimize bypasses this silent transition period.
+        if(visibility!=WindowVisibility::Minimized&&now-windowPauseAt<1500)return true;
+        if(operations==1&&!RetireHiddenFrames())return false;
+        if(!windowGuardAt)
+        {
+            windowGuardAt=now;
+            if(!lastWindowAlert||now-lastWindowAlert>=1000)
+            {
+                lastWindowAlert=now;
+                MessageBeep(MB_ICONEXCLAMATION);
+            }
+        }
+        // Do not reveal a cloaked window on another virtual desktop. A blocked
+        // restore leaves the output blank until the same window is shown. One
+        // asynchronous attempt per pause avoids fighting an app that stays hidden.
+        if(visibility!=WindowVisibility::Cloaked&&!windowRestoreSent&&!busy&&running)
+        {
+            if(!SameCapturedWindow()){Fail(State::CaptureFailed,"window-unavailable");return false;}
+            if(SourceVisibility(capturedWindow)!=visibility)return true;
+            // A guarded restore has an explicit start, unlike a brief
+            // fullscreen hide. Exclude surfaces queued while it was hidden.
+            presentAfter=CaptureClock();
+            if(!presentAfter){Fail(State::CaptureFailed);return false;}
+            windowRestoreSent=true;
+            int command=visibility==WindowVisibility::Minimized?SW_SHOWNOACTIVATE:SW_SHOWNA;
+            wchar_t name[64]{};
+            if(GetClassNameW(capturedWindow,name,64)&&std::wcscmp(name,L"Chrome_WidgetWin_1")==0)
+            {
+                // Edge can keep document.visibilityState hidden after a
+                // nonactivating show. Use a real restore to resume animation.
+                // A hidden (non-minimized) widget first needs a minimized state.
+                if(visibility==WindowVisibility::Minimized||ShowWindowAsync(capturedWindow,SW_SHOWMINNOACTIVE))
+                    command=SW_RESTORE;
+            }
+            ShowWindowAsync(capturedWindow,command);
+        }
+        return true;
+    }
     bool ValidateEnvironment(bool topologyNow)
     {
         if(!verified||clearing)return false;
@@ -1099,41 +1241,13 @@ struct MirrorController::Impl : std::enable_shared_from_this<MirrorController::I
         if(FAILED(deviceError)){Fail(State::Unsafe,"device-removed",deviceError);return false;}
         if(projector&&!Affinity(projector)){Fail(State::Unsafe,"projector-affinity");return false;}
         if(running&&!PrivateWindowLocationSafe(privateWindow,source)){Fail(State::WrongLocation);return false;}
-        if(running&&kind==Source::Window)
-        {
-            DWORD process=0;
-            if(ShareableWindowThread(capturedWindow,process,false)!=capturedThread||process!=capturedProcess)
-            {
-                Fail(State::CaptureFailed,"window-unavailable");
-                return false;
-            }
-            // Edge briefly hides the existing top-level HWND when changing
-            // fullscreen styles. Pause and blank for at most 1.5 seconds, while
-            // all identity/privacy/device/topology checks continue to run.
-            if(!ShareableWindowThread(capturedWindow,process))
-            {
-                if(!windowPauseAt)
-                {
-                    windowPauseAt=Now();presentAfter=CaptureClock();
-                    if(!presentAfter){Fail(State::CaptureFailed);return false;}
-                }
-                if(!windowBlank){windowBlank=true;frameBlankPending=true;}
-                if(Now()-windowPauseAt>=1500){Fail(State::CaptureFailed,"window-unavailable");return false;}
-            }
-            else if(windowPauseAt)
-            {
-                // A static source may have queued its sole restored frame
-                // before this Tick. Keep the pause-start barrier so that valid
-                // post-show frame can immediately restore the blanked output.
-                windowPauseAt=0;
-            }
-        }
         if(topologyNow) {
             if(!SameTopology()){Fail(State::Changed,"display-topology");return false;}
             if(epoch!=attempt)return false;
             checkTick=Now();
         }
-        return true;
+        if(running&&kind==Source::Window&&!CheckWindowVisibility())return false;
+        return epoch==attempt;
     }
     static LRESULT CALLBACK ProjectorProc(HWND hwnd,UINT message,WPARAM wparam,LPARAM lparam)
     {
@@ -1303,7 +1417,7 @@ unsigned MirrorController::TargetFps() const
     constexpr unsigned limits[]={15,30,60};
     return limits[impl->resourceMode];
 }
-unsigned MirrorController::TickIntervalMs() const {return impl->frameWake?250:500/TargetFps();}
+unsigned MirrorController::TickIntervalMs() const {return impl->frameWake||impl->windowPauseAt?250:500/TargetFps();}
 bool MirrorController::IsVerified() const
 {
     const auto &s=*impl;
@@ -1470,6 +1584,24 @@ void MirrorController::Tick()
         s.fps=1000.0*s.frameCount/(now-s.framesTick);s.frameCount=0;s.framesTick=now;
     }
     if(s.kind==Source::Window&&s.windowPauseAt)return;
+    if(s.windowFramesToSettle&&now>=s.windowResumeAt&&now-s.windowResumeAt>=250)
+    {
+        // A static HWND can leave WGC on the minimize animation's last
+        // surface. Request a single fresh frame after the animation settles.
+        // Keep the same capture item, session, device and output. A moving
+        // source cancels this path after three frames.
+        s.windowFramesToSettle=0;
+        if(s.capture.pool&&s.capture.winrtDevice)
+        {
+            const auto hr=s.capture.pool->Recreate(s.capture.winrtDevice.get(),87,2,s.capture.size);
+            if(s.epoch!=attempt)return;
+            if(FAILED(hr)){s.Fail(State::CaptureFailed,"capture-frame",hr);return;}
+            s.capture.poolSize=s.capture.size;
+            if(!s.SameCapturedWindow()){s.Fail(State::CaptureFailed,"window-unavailable");return;}
+            if(SourceVisibility(s.capturedWindow)!=WindowVisibility::Visible)return;
+            RedrawWindow(s.capturedWindow,nullptr,nullptr,RDW_INVALIDATE|RDW_ERASE|RDW_FRAME|RDW_ALLCHILDREN);
+        }
+    }
     if(s.kind!=Source::Frames)
     {
         const INT64 frameTime=CaptureClock();
@@ -1488,7 +1620,8 @@ void MirrorController::Tick()
         else if(!FrameDue(frameTime,TargetFps(),s.nextFrameAt))return;
         Com<CaptureFrame> frame;Com<ID3D11Texture2D> texture;
         const HRESULT hr=s.capture.Next(frame,texture,s.presentAfter,s.kind==Source::Window);
-        if(s.epoch!=attempt){CloseObject(frame.get());return;}
+        if(s.epoch!=attempt||s.windowPauseAt||s.frameBlankPending||s.windowEvents.destroyed)
+        {CloseObject(frame.get());return;}
         if(FAILED(hr)){CloseObject(frame.get());s.Fail(State::CaptureFailed,"capture-frame",hr);return;}
         if(s.kind==Source::Window&&s.capture.emptyWindowFrame&&!s.windowBlank)
         {s.windowBlank=true;s.frameBlankPending=true;}
@@ -1502,6 +1635,7 @@ void MirrorController::Tick()
             if(s.running)
             {
                 if(s.kind==Source::Window)s.windowBlank=false;
+                if(s.windowFramesToSettle)--s.windowFramesToSettle;
                 s.PresentPreview(now);
                 if(s.epoch!=attempt)return;
                 ++s.frameCount;
@@ -1605,6 +1739,22 @@ std::wstring MirrorController::Recovery(bool english) const {
         en=L"Check the display connection, drivers and Extend mode. Verify WGC again, then explicitly Start.";
     }
     return english?en:vi;
+}
+std::wstring MirrorController::WindowGuardStatus(bool english) const
+{
+    const auto &s=*impl;
+    if(!s.running||s.kind!=Source::Window)return {};
+    if(s.windowPauseAt)
+    {
+        if(!s.windowGuardAt)return english?L"Waiting for the window…":L"Đang chờ cửa sổ hiện lại…";
+        if(!s.windowRestoreSent||s.Now()-s.windowGuardAt>=1500)
+            return english?L"Show the same window to resume.":L"Mở lại cửa sổ đã chọn để chiếu tiếp.";
+        return english?L"Restoring the shared window…":L"Đang khôi phục cửa sổ chia sẻ…";
+    }
+    if(s.windowBlank)return english?L"Waiting for a new frame…":L"Đang chờ hình ảnh mới…";
+    if(s.windowResumeAt&&s.Now()-s.windowResumeAt<3500)
+        return english?L"Window restored. Sharing resumed.":L"Đã khôi phục cửa sổ và chia sẻ tiếp.";
+    return {};
 }
 std::wstring MirrorController::Status(bool english) const
 {

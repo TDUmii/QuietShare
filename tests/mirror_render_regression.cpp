@@ -1,7 +1,33 @@
 // Include the production renderer in this focused native test translation unit
 // so no test API or projection bypass is shipped in the application.
 #define QUIETSHARE_MIRROR_REGRESSION
+#include "../src/Mirror.h"
+namespace
+{
+unsigned guardBeeps=0,guardRestores=0,guardWakeups=0;
+UINT guardSound=0;
+HWND guardTarget=nullptr;
+int guardCommand=0;
+bool allowRestore=true;
+BOOL WINAPI RecordAlert(UINT type)
+{
+    ++guardBeeps;guardSound=type;return TRUE;
+}
+BOOL WINAPI RecordRestore(HWND target,int command)
+{
+    if(command==SW_SHOWMINNOACTIVE)++guardWakeups;
+    else ++guardRestores;
+    guardTarget=target;guardCommand=command;
+    return allowRestore&&ShowWindowAsync(target,command);
+}
+}
+// Count production requests without playing a sound during automated QA.
+// The native restore is real except in the explicit refusal fixture.
+#define MessageBeep RecordAlert
+#define ShowWindowAsync RecordRestore
 #include "../src/Mirror.cpp"
+#undef ShowWindowAsync
+#undef MessageBeep
 #include <fstream>
 #include <iostream>
 #include <cstdlib>
@@ -262,6 +288,107 @@ namespace quietshare
 // Compile-only friendship exposes state to this harness, never to a shipped EXE.
 struct MirrorRegressionAccess
 {
+    static void CheckGuardedSource(HWND window,HWND target,COLORREF expected,bool edge=false)
+    {
+        const auto monitors=EnumerateMonitors();if(monitors.empty()||!target)return;
+        MirrorController controller;auto &s=*controller.impl;
+        s.privateWindow=window;s.source=monitors.front();s.topology=monitors;
+        s.kind=MirrorController::Source::Window;s.capturedWindow=target;
+        s.capturedThread=ShareableWindowThread(target,s.capturedProcess);
+        const bool created=s.capturedThread&&s.capture.Create(s.source,false,target)&&s.renderer.Create(s.capture,window,640,480);
+        Check(created,"minimize guard uses the selected external HWND with live WGC and a D3D renderer");
+        if(!created)return;
+        s.verified=s.running=true;s.state=State::Running;s.checkTick=s.framesTick=s.Now();
+        Check(s.EnableFrameWake()&&s.windowEvents.minimize&&s.windowEvents.visibility,
+              "source-specific Windows event subscriptions are active alongside frame wakeups");
+        if(!s.frameWake)return;
+        const auto serial=s.frameWake->serial,epoch=s.epoch;
+        const auto session=s.capture.session.get();
+        WindowEventWake::Changed(s.windowEvents.visibility,EVENT_OBJECT_DESTROY,window,OBJID_WINDOW,CHILDID_SELF,0,0);
+        WindowEventWake::Changed(s.windowEvents.visibility,EVENT_OBJECT_DESTROY,target,OBJID_CLIENT,CHILDID_SELF,0,0);
+        Check(s.SameCapturedWindow(),"events for a different HWND or a child object leave the selected window intact");
+        std::vector<unsigned char> pixels;
+        auto rendered=[&]{
+            return s.running&&!s.windowPauseAt&&!s.windowBlank&&s.testPresentedFrames&&
+                ReadBack(s.capture,s.renderer,pixels)&&ColorAt(pixels,640,320,240,expected);
+        };
+        auto waitFor=[&](auto ready,DWORD timeout){
+            const auto deadline=GetTickCount64()+timeout;
+            auto watchdog=GetTickCount64()+controller.TickIntervalMs();
+            do{
+                MSG message{};
+                while(PeekMessageW(&message,nullptr,0,0,PM_REMOVE)){
+                    if(message.hwnd==window&&message.message==MirrorFrameReadyMessage)
+                        controller.HandleFrameReady(unsigned(message.wParam));
+                    else{TranslateMessage(&message);DispatchMessageW(&message);}
+                }
+                if(GetTickCount64()>=watchdog){controller.Tick();watchdog=GetTickCount64()+controller.TickIntervalMs();}
+                if(ready())return true;
+                Sleep(5);
+            }while(s.running&&GetTickCount64()<deadline);
+            return false;
+        };
+        Check(waitFor(rendered,4000),"real initial source pixels reach the guarded renderer");
+        for(int action=0;action<4;++action)
+        {
+            const unsigned before=s.testPresentedFrames,alerts=guardBeeps,restores=guardRestores,wakeups=guardWakeups;
+            const auto begin=GetTickCount64();
+            if(!edge)s.testElapsed+=2000;
+            if(action==0)PostMessageW(target,WM_SYSCOMMAND,SC_MINIMIZE,0);
+            else ShowWindowAsync(target,action==1?SW_SHOWMINNOACTIVE:action==2?SW_MINIMIZE:SW_HIDE);
+            const bool resumed=waitFor([&]{
+                return guardRestores>restores&&s.testPresentedFrames>before&&rendered();
+            },5000);
+            std::cout<<"GUARD action="<<action<<" elapsedMs="<<GetTickCount64()-begin
+                     <<" resumed="<<resumed<<" alerts="<<guardBeeps-alerts<<" restores="<<guardRestores-restores
+                     <<" frames="<<s.testPresentedFrames-before<<" size="<<s.capture.size.Width<<"x"<<s.capture.size.Height
+                     <<" iconic="<<IsIconic(target)<<" visible="<<IsWindowVisible(target)<<" zoomed="<<IsZoomed(target)
+                     <<" blank="<<s.windowBlank<<" paused="<<bool(s.windowPauseAt);
+            if(!pixels.empty()){
+                const auto *p=pixels.data()+(240*640+320)*4;
+                std::cout<<" RGB="<<int(p[2])<<","<<int(p[1])<<","<<int(p[0]);
+            }
+            std::cout<<'\n';
+            Check(resumed&&IsWindowVisible(target)&&!IsIconic(target)&&s.capture.session.get()==session&&
+                  s.verified&&s.epoch==epoch&&s.capturedWindow==target&&controller.ErrorCode().empty(),
+                  action==0?"native minimize command restores fresh source pixels in the original session":
+                  action==1?"nonactivating minimize restores fresh source pixels in the original session":
+                  action==2?"standard minimize restores fresh source pixels in the original session":
+                            "persistent hide recovers fresh source pixels after the fullscreen grace interval");
+            const bool wakeChromium=action==3&&edge;
+            Check(guardBeeps==alerts+1&&guardSound==MB_ICONEXCLAMATION&&guardRestores==restores+1&&
+                  guardWakeups==wakeups+unsigned(wakeChromium)&&guardTarget==target&&
+                  guardCommand==(edge?SW_RESTORE:action==3?SW_SHOWNA:SW_SHOWNOACTIVATE),
+                  "one Windows alert and one restore target only the pinned source");
+            Check(controller.WindowGuardStatus(false).find(L"Đã khôi phục")!=std::wstring::npos&&
+                  controller.WindowGuardStatus(true).find(L"resumed")!=std::wstring::npos,
+                  "recovery feedback follows actual rendered pixels in both languages");
+            if(!resumed)break;
+            if(edge)
+            {
+                const auto recovered=GetTickCount64();
+                const unsigned first=s.testPresentedFrames;
+                const bool moving=waitFor([&]{
+                    return GetTickCount64()-recovered>=1100&&s.testPresentedFrames>=first+5&&rendered();
+                },3500);
+                wchar_t title[256]{};GetWindowTextW(target,title,256);
+                std::cout<<"MOTION action="<<action<<" frames="<<s.testPresentedFrames-first
+                         <<" visiblePage="<<bool(std::wcsstr(title,L"visible-"))
+                         <<" hiddenPage="<<bool(std::wcsstr(title,L"hidden-"))
+                         <<" sourceForeground="<<(GetForegroundWindow()==target)
+                         <<" alerts="<<guardBeeps-alerts<<" restores="<<guardRestores-restores<<'\n';
+                Check(moving&&std::wcsstr(title,L"visible-")&&guardRestores==restores+1&&guardBeeps==alerts+1&&s.epoch==epoch,
+                      "animated Edge continues sending fresh expected pixels after recovery with no extra alerts");
+            }
+        }
+        controller.Stop();
+        const auto restores=guardRestores,alerts=guardBeeps;
+        ShowWindow(target,SW_SHOWMINNOACTIVE);controller.HandleFrameReady(serial);controller.Tick();
+        Check(!s.windowEvents.minimize&&!s.windowEvents.visibility&&WindowEventWake::active==nullptr&&
+               !s.running&&IsIconic(target)&&guardRestores==restores&&guardBeeps==alerts&&controller.WindowGuardStatus().empty(),
+               "Stop unhooks the source and a late notification cannot restore or alert");
+        ShowWindow(target,SW_SHOWNOACTIVATE);
+    }
     static void CheckStaticWindowResume(HWND window,HWND target)
     {
         const auto monitors=EnumerateMonitors();if(monitors.empty()||!target)return;
@@ -341,20 +468,58 @@ struct MirrorRegressionAccess
         };
         Check(prepare(),"external-process target has a pinned visible window identity");
         const auto originalEpoch=s.epoch;
+        const auto initialAlerts=guardBeeps,initialRestores=guardRestores;
         ShowWindow(target,SW_HIDE);controller.Tick();
         Check(s.running&&s.verified&&s.epoch==originalEpoch&&s.windowPauseAt&&s.windowBlank,
               "brief fullscreen HWND hiding blanks output and preserves the exact verified session");
         ShowWindow(target,SW_SHOWNOACTIVATE);controller.Tick();
         Check(s.running&&!s.windowPauseAt&&s.presentAfter&&s.epoch==originalEpoch&&s.capturedWindow==target,
               "fullscreen HWND restoration resumes only post-transition frames from the pinned source");
+        Check(guardBeeps==initialAlerts&&guardRestores==initialRestores,
+              "a brief fullscreen transition never sounds or forces a restore");
+        allowRestore=false;
         prepare();ShowWindow(target,SW_HIDE);controller.Tick();s.testElapsed=1000;controller.Tick();
-        Check(s.running&&s.windowPauseAt,"same hidden HWND remains paused inside the fullscreen grace period");
+        Check(s.running&&s.windowPauseAt&&guardBeeps==initialAlerts&&guardRestores==initialRestores,
+              "same hidden HWND remains silently paused inside the fullscreen grace period");
         s.testElapsed=1600;controller.Tick();
-        Check(!s.running&&controller.ErrorCode()==L"QS-P025","persistently hidden source still stops after the bounded grace period");
+        const auto pausedEpoch=s.epoch;
+        Check(s.running&&s.windowBlank&&s.windowPauseAt&&controller.TickIntervalMs()==250&&
+              guardBeeps==initialAlerts+1&&guardRestores==initialRestores+1,
+              "blocked automatic restore blanks output and keeps the original session");
+        s.testElapsed=600000;controller.Tick();controller.Tick();
+        Check(s.running&&s.epoch==pausedEpoch&&s.windowBlank&&guardBeeps==initialAlerts+1&&guardRestores==initialRestores+1&&
+              controller.WindowGuardStatus().find(L"Mở lại")!=std::wstring::npos&&!s.stoppedNoticePending,
+              "a long pause retains the source with a manual recovery hint and no repeated alarm");
         ShowWindow(target,SW_SHOWNOACTIVATE);controller.Tick();
-        Check(!s.running,"later HWND visibility cannot automatically restart a stopped session");
+        Check(s.running&&!s.windowPauseAt&&s.epoch==pausedEpoch&&s.capturedWindow==target&&s.windowBlank,
+              "manual restore of the pinned HWND waits for fresh pixels without a new session");
         prepare();ShowWindow(target,SW_SHOWMINNOACTIVE);controller.Tick();
-        Check(!s.running&&controller.ErrorCode()==L"QS-P025","actually minimizing the captured source still stops immediately");
+        Check(s.running&&s.windowPauseAt&&s.windowBlank&&guardBeeps==initialAlerts+2&&guardRestores==initialRestores+2,
+              "an actual minimize gives immediate feedback even if the OS refuses restoration");
+        DWORD process=0;
+        Check(!ShareableWindowThread(target,process)&&s.SameCapturedWindow(),
+              "a minimized source cannot be picked for a new share but retains its original identity");
+        s.capturedThread++;controller.Tick();
+        Check(!s.running&&controller.ErrorCode()==L"QS-P025"&&guardRestores==initialRestores+2,
+              "identity mismatch while minimized ends the session without touching a replacement");
+        prepare();s.windowEvents.destroyed=true;ShowWindow(target,SW_SHOWMINNOACTIVE);controller.Tick();
+        Check(!s.running&&controller.ErrorCode()==L"QS-P025"&&guardRestores==initialRestores+2,
+              "a destroyed selection cannot be restored even if the same GUI thread reuses its handle");
+        prepare();ShowWindow(target,SW_SHOWMINNOACTIVE);controller.Tick();
+        ShowWindow(target,SW_SHOWNOACTIVATE);controller.Tick();
+        ShowWindow(target,SW_SHOWMINNOACTIVE);controller.Tick();
+        Check(s.running&&s.windowBlank&&guardBeeps==initialAlerts+3&&guardRestores==initialRestores+4,
+              "rapid repeat minimizes still get a restore without a burst of alert sounds");
+        const auto beforeStop=guardRestores;
+        controller.Stop();ShowWindow(target,SW_SHOWNOACTIVATE);controller.Tick();
+        Check(!s.running&&!s.windowPauseAt&&!s.windowGuardAt&&!s.windowResumeAt&&!s.windowFramesToSettle&&
+              !s.lastWindowAlert&&guardRestores==beforeStop,
+              "manual Stop during blocked recovery discards all pending guard and timing state");
+        allowRestore=true;
+        prepare();ShowWindow(target,SW_SHOWMINNOACTIVE);SetWindowDisplayAffinity(window,0);controller.Tick();
+        Check(!s.running&&s.state==State::Unsafe&&IsIconic(target)&&guardBeeps==initialAlerts+3&&guardRestores==beforeStop,
+              "lost capture exclusion takes priority over a minimize alert or restore");
+        Check(ApplyPrivacy(window).applied,"restore exclusion after minimized source safety test");
         prepare();ShowWindow(target,SW_HIDE);SetWindowDisplayAffinity(window,0);controller.Tick();
         Check(!s.running&&s.state==State::Unsafe,"fullscreen grace cannot bypass a lost private-window capture exclusion");
         Check(ApplyPrivacy(window).applied,"private-window exclusion is restored after fullscreen safety fixture");
@@ -773,7 +938,7 @@ int wmain(int argc,wchar_t**argv)
         targetClass.lpszClassName=L"QuietShareExternalCaptureTarget";targetClass.hbrBackground=static_cast<HBRUSH>(GetStockObject(WHITE_BRUSH));
         RegisterClassW(&targetClass);
         const HWND target=CreateWindowExW(WS_EX_TOOLWINDOW|WS_EX_NOACTIVATE,targetClass.lpszClassName,L"External capture regression target",
-            WS_POPUP|WS_VISIBLE,80,80,320,240,nullptr,nullptr,targetClass.hInstance,nullptr);
+            WS_OVERLAPPEDWINDOW|WS_VISIBLE,80,80,320,240,nullptr,nullptr,targetClass.hInstance,nullptr);
         MSG message{};while(IsWindow(target)&&GetMessageW(&message,nullptr,0,0)>0){TranslateMessage(&message);DispatchMessageW(&message);}
         return 0;
     }
@@ -788,11 +953,15 @@ int wmain(int argc,wchar_t**argv)
         if(failed)return 1;
         soakSeconds=static_cast<unsigned>(requested);reportPath=argc>3?argv[3]:nullptr;
     }
-    CheckFrameTiming();
-    CheckResizeFrames();
-    CheckExecutionRequest();
-    Check(PinCaptureRuntime(),"system WGC module is pinned before asynchronous capture workers can start");
-    MirrorRegressionAccess::CheckProbePreparation();
+    const bool edge=argc>1&&std::wcscmp(argv[1],L"--guard-edge")==0;
+    if(edge&&argc!=5)return 2;
+    if(!edge){
+        CheckFrameTiming();
+        CheckResizeFrames();
+        CheckExecutionRequest();
+        Check(PinCaptureRuntime(),"system WGC module is pinned before asynchronous capture workers can start");
+        MirrorRegressionAccess::CheckProbePreparation();
+    }
     if(argc>1&&std::wcscmp(argv[1],L"--timing-only")==0)return failed?1:0;
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     WNDCLASSW wc{};wc.lpfnWndProc=TestProc;wc.hInstance=GetModuleHandleW(nullptr);
@@ -800,6 +969,18 @@ int wmain(int argc,wchar_t**argv)
     HWND window=CreateWindowExW(WS_EX_TOOLWINDOW,wc.lpszClassName,L"Synthetic D3D test",WS_POPUP,
         16,16,640,480,nullptr,nullptr,wc.hInstance,nullptr);
     ShowWindow(window,SW_SHOWNOACTIVATE);UpdateWindow(window);
+    if(edge){
+        const HWND target=reinterpret_cast<HWND>(std::wcstoull(argv[2],nullptr,10));
+        wchar_t title[512]{};DWORD process=0;
+        if(!GetWindowTextW(target,title,512)||!ShareableWindowThread(target,process)||
+           process!=std::wcstoul(argv[3],nullptr,10)||std::wcslen(argv[4])!=32||
+           !std::wcsstr(title,(std::wstring(L"QuietShareGuard-")+argv[4]).c_str()))return 3;
+        Check(ApplyPrivacy(window).applied,"isolated Edge guard output is excluded from capture");
+        MirrorRegressionAccess::CheckGuardedSource(window,target,RGB(190,24,30),true);
+        DestroyWindow(window);
+        std::cout<<"RESULT "<<passed<<" passed, "<<failed<<" failed\n";
+        return failed?1:0;
+    }
     CheckPrivateWindowLocation(window);
     Capture capture;D3D_FEATURE_LEVEL level{};
     Check(SUCCEEDED(D3D11CreateDevice(nullptr,D3D_DRIVER_TYPE_WARP,nullptr,D3D11_CREATE_DEVICE_BGRA_SUPPORT,
@@ -826,6 +1007,7 @@ int wmain(int argc,wchar_t**argv)
         externalTarget=search.window;
         Check(externalTarget!=nullptr,"separate-process capture target has a native visible HWND");
         MirrorRegressionAccess::CheckStaticWindowResume(window,externalTarget);
+        MirrorRegressionAccess::CheckGuardedSource(window,externalTarget,RGB(255,255,255));
         MirrorRegressionAccess::CheckWindowVisibilityTransitions(window,capture.device.get(),externalTarget);
         if(IsWindow(externalTarget))PostMessageW(externalTarget,WM_CLOSE,0,0);
         if(WaitForSingleObject(targetProcess.hProcess,2000)==WAIT_TIMEOUT)TerminateProcess(targetProcess.hProcess,1);

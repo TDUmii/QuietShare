@@ -792,10 +792,14 @@ void UpdateProjectionReadout()
     if(mirror&&!mirror->ErrorCode().empty())projectionText=mirror->ErrorCode()+L" - "+projectionText.substr(0,projectionText.find(L" ["));
     if(!shareStopReason.empty()&&(!mirror||!mirror->Running()))projectionText=shareStopReason;
     if(mirror&&mirror->Running()) {
-        projectionText=T(L"Đang chia sẻ: ",L"Sharing: ")+activeSourceLabel+L"\r\n";
-        projectionText+=tabProjection.id&&tabProjection.blank?
-            T(L"Đang chờ khung hình của tab…",L"Waiting for a frame from this tab…"):
-            std::to_wstring((int)mirror->Fps())+L" FPS";
+        const auto guard=mirror->WindowGuardStatus(english);
+        if(!guard.empty())projectionText=guard+L"\r\n"+activeSourceLabel;
+        else {
+            projectionText=T(L"Đang chia sẻ: ",L"Sharing: ")+activeSourceLabel+L"\r\n";
+            projectionText+=tabProjection.id&&tabProjection.blank?
+                T(L"Đang chờ khung hình của tab…",L"Waiting for a frame from this tab…"):
+                std::to_wstring((int)mirror->Fps())+L" FPS";
+        }
     }
     if(!previewEnabled)projectionText+=T(L"\r\nXem trước: đã tắt",L"\r\nPreview: off");
     if(recoveryVisible&&mirror)projectionText=mirror->ErrorCode()+L"\r\n"+mirror->Recovery(english);
@@ -2663,7 +2667,8 @@ void UpdateSharePicker()
     const wchar_t *hint=sourceCategory==SHARE_DISPLAY?
         T(L"Chọn màn hình đang mở QuietShare.",L"Choose the screen that contains QuietShare."):
         sourceCategory==SHARE_WINDOW?
-        T(L"Để chia sẻ Edge, chọn cửa sổ Edge trong danh sách.",L"To share Edge, select its window from the list."):
+        T(L"Nếu thu nhỏ cửa sổ đang chia sẻ, bạn sẽ nghe âm báo và cửa sổ tự hiện lại.",
+          L"If you minimize the shared window, an alert sounds and the window reopens."):
         T(L"Chọn một tab của QuietShare. Các tab khác vẫn riêng tư.",L"Choose a QuietShare tab. Other tabs stay private.");
     if(!canList)hint=T(L"Nguồn đang khóa. Kiểm tra WGC và chế độ mở rộng màn hình.",L"Sources are locked. Check WGC and extended display mode.");
     else if(shareSources.empty())hint=sourceCategory==SHARE_TAB?
