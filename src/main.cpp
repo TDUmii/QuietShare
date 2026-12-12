@@ -128,7 +128,7 @@ bool SettingsSwitch(int id){for(int n:{REMEMBER_SIZE,ALLOW_EDIT,TOPMOST,SHOW_ACT
 bool settingsAdvanced=false,settingsWide=false;
 WorkspaceProfiles workspaceProfiles;
 int selectedProfile=0;bool profilesUnavailable=false;
-constexpr int NORMAL_SIDEBAR = 48, COMPACT_SIDEBAR = 48;
+constexpr int NORMAL_SIDEBAR = 172, COMPACT_SIDEBAR = 48;
 constexpr UINT_PTR PRIVACY_TIMER = 1, SCROLL_TIMER = 2, SAVE_TIMER = 3, QA_TIMER = 4, MEETING_TIMER = 6;
 constexpr UINT_PTR BROWSER_UI_TIMER=9;
 bool browserUiPending=false,browserUiNeedsLayout=false;
@@ -259,6 +259,7 @@ bool settingsThumbDragging=false;
 int settingsThumbGrab=0,settingsPointerY=0,settingsRepeatCode=-1;
 int railWidth = NORMAL_SIDEBAR, contentLeft = NORMAL_SIDEBAR + 24, contentRight = 0;
 bool compactUi = false;
+int railDividerY = 0;
 std::vector<HWND> buttons;
 WNDPROC editorProc;
 bool qa = false, qaVisual = false, qaStorage = false, qaInteractive = false, qaCaptureOk = true, qaPass = true;
@@ -755,44 +756,15 @@ void DrawSidebar(HDC dc, int sidebar, int height, bool compact)
     FillRect(dc, &divider, brush);
     DeleteObject(brush);
 
-    if(compact) {
-        const int separatorTop=MulDiv(height,96,dpi)<360?112:130;
-        RECT separator{S(10),S(separatorTop),S(sidebar-10),S(separatorTop+1)};
-        HBRUSH line=CreateSolidBrush(DIVIDER);FillRect(dc,&separator,line);DeleteObject(line);
+    if(railDividerY) {
+        const int inset=compact?10:16;
+        RECT divider{S(inset),S(railDividerY),S(sidebar-inset),S(railDividerY)+1};
+        HBRUSH line=CreateSolidBrush(DIVIDER);FillRect(dc,&divider,line);DeleteObject(line);
     }
-    if (!compact)
-    {
-        RECT brand{S(56), S(20), S(sidebar - 8), S(52)};
-        DrawTextAt(dc, L"QuietShare", brand, TEXT, uiFont);
-    }
-
-    int logicalHeight = MulDiv(height, 96, dpi);
-    if (!compact && logicalHeight < 360)
-        return;
-    int statusTop = logicalHeight - (compact ? 22 : 80);
-    RECT status{S(12), S(statusTop), S(sidebar - 12), height - S(16)};
-    if (!compact)
-        FillRoundRect(dc, status, CARD, S(16));
-    bool safe = !Blocked();
-    COLORREF stateColor = safe ? GREEN : masked ? MUTED : AMBER;
-    int dotX = compact ? (sidebar-8)/2 : 24;
-    const int dotTop=compact?height-S(14):status.top+S(16);
-    RECT dot{S(dotX),dotTop,S(dotX+8),dotTop+S(8)};
-    FillRoundRect(dc,dot,stateColor,S(8));
-    if (!compact)
-    {
-        RECT state{status.left + S(28), status.top + S(8), status.right - S(8), status.top + S(30)};
-        DrawTextAt(dc,
-                   masked ? T(L"Đã che", L"Hidden")
-                   : safe ? T(L"Đã loại trừ", L"Excluded")
-                          : T(L"Đang khóa", L"Locked"),
-                   state, stateColor, metaFont, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
-        RECT stateHint{status.left + S(28), status.top + S(29), status.right - S(8), status.bottom - S(6)};
-        DrawTextAt(dc,
-                   masked ? ShortcutLabel(preferences.Key(PreferenceCommand::Mask))+T(L" để mở lại",L" to reveal")
-                   : safe ? T(L"WGC đạt", L"WGC passed")
-                          : T(L"Cần kiểm tra", L"Needs attention"),
-                   stateHint, MUTED, metaFont, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+    if(!compact) {
+        const auto icon=reinterpret_cast<HICON>(GetClassLongPtrW(window,GCLP_HICON));
+        DrawIconEx(dc,S(18),S(18),icon,S(22),S(22),0,nullptr,DI_NORMAL);
+        DrawTextAt(dc,L"QuietShare",{S(50),S(12),S(sidebar-8),S(46)},TEXT,brandFont);
     }
 }
 void SetTip(int id, const wchar_t *text)
@@ -992,11 +964,11 @@ void UpdateButtons()
     SetWindowTextW(GetDlgItem(window, MODE), T(reading ? L"Sửa lời" : L"Đọc", reading ? L"Edit" : L"Read"));
     SetWindowTextW(GetDlgItem(window, NAV_SCRIPT), T(L"Tệp đang mở", L"Open files"));
     SetWindowTextW(GetDlgItem(window, NAV_READ), T(L"Đọc", L"Read"));
-    SetWindowTextW(GetDlgItem(window, NAV_HOME), T(L"Tổng quan", L"Overview"));
+    SetWindowTextW(GetDlgItem(window, NAV_HOME), T(L"Trang chủ", L"Home"));
     SetWindowTextW(GetDlgItem(window, NAV_SETTINGS), T(L"Cài đặt", L"Settings"));
-    SetWindowTextW(GetDlgItem(window, NAV_PRESENTATION),T(L"Xem trước",L"Preview"));SetWindowTextW(GetDlgItem(window,HOME_PREVIEW),T(L"Mở xem trước",L"Open preview"));
+    SetWindowTextW(GetDlgItem(window, NAV_PRESENTATION),T(L"Trình chiếu",L"Presentation"));SetWindowTextW(GetDlgItem(window,HOME_PREVIEW),T(L"Trình chiếu",L"Presentation"));
     SetWindowTextW(GetDlgItem(window, OPEN_FILE), T(L"Mở file", L"Open file"));
-    SetWindowTextW(GetDlgItem(window, OPEN_DROP), T(L"Mở hoặc thả file", L"Open or drop a file"));
+    SetWindowTextW(GetDlgItem(window, OPEN_DROP), T(L"Mở file", L"Open file"));
     SetWindowTextW(GetDlgItem(window, HOME_SCRIPT), T(L"Lời nhắc", L"Script"));
     SetWindowTextW(GetDlgItem(window, HOME_SETTINGS), T(L"Cài đặt", L"Settings"));
     SetWindowTextW(GetDlgItem(window, VIEW_FILE), T(L"Xem file", L"View file"));
@@ -1027,11 +999,11 @@ void UpdateButtons()
     SetWindowTextW(GetDlgItem(window,RECENT_CLEAR),T(L"Xóa lịch sử",L"Clear history"));
     SetWindowTextW(GetDlgItem(window,RECENT_PREV),T(L"Trang trước",L"Previous page"));SetWindowTextW(GetDlgItem(window,RECENT_NEXT),T(L"Trang sau",L"Next page"));
     SetWindowTextW(GetDlgItem(window,HOME_SETTINGS),T(L"Chi tiết",L"Details"));
-    SetWindowTextW(GetDlgItem(window, VERIFY_PRIVACY),T(L"Kiểm tra WGC",L"Verify WGC privacy"));
+    SetWindowTextW(GetDlgItem(window, VERIFY_PRIVACY),T(L"Kiểm tra WGC",page==Page::Presentation?L"Verify WGC":L"Verify WGC privacy"));
     SetWindowTextW(GetDlgItem(window,MIRROR_START),mirror&&mirror->Running()?T(L"Đổi nguồn",L"Change source"):T(L"Chọn nguồn",L"Choose source"));
     SetWindowTextW(GetDlgItem(window,SHARE_DISPLAY),T(L"Màn hình",L"Screen"));
-    SetWindowTextW(GetDlgItem(window,SHARE_WINDOW),T(L"Ứng dụng",L"Window"));
-    SetWindowTextW(GetDlgItem(window,SHARE_TAB),T(L"Tab web",L"Web tab"));
+    SetWindowTextW(GetDlgItem(window,SHARE_WINDOW),T(L"Cửa sổ",L"Window"));
+    SetWindowTextW(GetDlgItem(window,SHARE_TAB),T(L"Tab nội bộ",L"Built-in tab"));
     SetWindowTextW(GetDlgItem(window,SHARE_CONFIRM),mirror&&mirror->Running()?T(L"Đổi nguồn",L"Switch source"):T(L"Chia sẻ",L"Share"));
     SetWindowTextW(GetDlgItem(window,SHARE_CANCEL),T(L"Hủy",L"Cancel"));
     SetWindowTextW(GetDlgItem(window,SHARE_REFRESH),T(L"Làm mới",L"Refresh"));
@@ -1145,9 +1117,11 @@ void UpdateButtons()
                                 : IsCode() ? T(L"Cỡ chữ mặc định 14 pt - Ctrl+0", L"Default size 14 pt - Ctrl+0")
                                            : T(L"Cỡ chữ mặc định 24 pt - Ctrl+0", L"Default size 24 pt - Ctrl+0"));
     SetTip(LANGUAGE, english ? L"Chuyển sang tiếng Việt" : L"Switch to English");
-    SetTip(NAV_HOME, T(L"Chuẩn bị nội dung", L"Prepare content"));
-    SetTip(NAV_SETTINGS, T(L"Tùy chỉnh hiển thị", L"Display settings"));
-    SetTip(NAV_PRESENTATION,T(L"Xem trước màn đang chiếu",L"Outgoing screen preview"));SetTip(HOME_PREVIEW,T(L"Mở trình chiếu và xem trước",L"Open presentation and preview"));
+    SetTip(NAV_HOME, T(L"Trang chủ", L"Home"));
+    SetTip(OPEN_DROP,T(L"Mở file hoặc kéo file vào cửa sổ này",L"Open a file or drop it here"));
+    SetTip(HOME_SETTINGS,T(L"Mở cài đặt trình chiếu",L"Open presentation settings"));
+    SetTip(NAV_SETTINGS, T(L"Cài đặt", L"Settings"));
+    SetTip(NAV_PRESENTATION,T(L"Trình chiếu và xem trước",L"Presentation and preview"));SetTip(HOME_PREVIEW,T(L"Mở trình chiếu và xem trước",L"Open presentation and preview"));
     SetTip(NAV_SCRIPT,T(L"Tệp đang mở. Nhấp phải để chọn tệp hoặc soạn lời nhắc",L"Open files. Right-click to switch files or compose a script"));
     SetTip(OVERFLOW,T(L"Các lệnh và tab khác",L"More commands and tab actions"));
     SetTip(FIND_PREV,T(L"Kết quả trước",L"Previous match"));
@@ -1163,7 +1137,7 @@ void UpdateButtons()
         SetTip(tipIds[i],currentTips[i].c_str());
     }
     SetTip(TOPMOST,currentTips[1].c_str());
-    SetTip(NAV_SCRIPT,T(L"Trở lại tệp đang xem",L"Return to current file"));SetTip(NAV_READ,currentTips[8].c_str());
+    SetTip(NAV_READ,currentTips[8].c_str());
     for (HWND button : buttons)
         InvalidateRect(button, nullptr, FALSE);
     UpdateQuickActions();UpdateMeetingReadout();
@@ -1255,7 +1229,9 @@ void Layout()
     }
     RECT client{};GetClientRect(window,&client);
     int width=MulDiv(client.right,96,dpi),height=MulDiv(client.bottom,96,dpi);
-    compactUi=width<750;
+    // Keep the full document and browser viewport available while working.
+    compactUi=width<750||height<400||
+        (page!=Page::Home&&page!=Page::Presentation&&page!=Page::ShareSources);
     railWidth=focusMode||!activityVisible?0:compactUi?COMPACT_SIDEBAR:NORMAL_SIDEBAR;
     int gutter=8;
     contentLeft=railWidth+gutter;contentRight=width-gutter;
@@ -1267,11 +1243,20 @@ void Layout()
         HWND child=GetDlgItem(window,id);MoveWindow(child,S(left),S(top),S(w),S(h),FALSE);reveal(child);
     };
     if(!focusMode&&activityVisible) {
-        const int step=std::min(38,std::max(24,(height-64)/7)),itemHeight=std::min(34,step-4);
-        int y=12;for(int id:{NAV_HOME,NAV_SCRIPT,NAV_BROWSER,NAV_PRESENTATION,VERIFY_PRIVACY,MIRROR_ACTION,NAV_MEETING}){
-            move(id,6,y,railWidth-12,itemHeight);y+=step;
-        }
-        move(NAV_SETTINGS,6,height-48,railWidth-12,28);
+        const int inset=compactUi?6:10;
+        const int step=compactUi?std::clamp((height-66)/7,24,40):std::min(44,(height-126)/7);
+        const int itemHeight=std::min(compactUi?36:40,step-4);
+        int y=compactUi?8:58;
+        auto railItem=[&](int id){
+            move(id,inset,y,railWidth-2*inset,itemHeight);y+=step;
+        };
+        for(int id:{NAV_HOME,NAV_SCRIPT,NAV_BROWSER,NAV_PRESENTATION,NAV_MEETING})railItem(id);
+        railDividerY=y+(compactUi?1:7);
+        y+=compactUi?6:18;
+        // The projection board already has the verification control in its toolbar.
+        if(page!=Page::Presentation)railItem(VERIFY_PRIVACY);
+        if(page!=Page::ShareSources||(mirror&&mirror->Running()))railItem(MIRROR_ACTION);
+        move(NAV_SETTINGS,inset,height-(compactUi?40:52),railWidth-2*inset,compactUi?32:40);
     }
     contentCardRect={S(contentLeft),S(48),S(contentRight),S(bottom)};
     if(page==Page::Content || focusMode) {
@@ -1330,29 +1315,45 @@ void Layout()
         }
     }
     else if(page==Page::Home) {
-        const int padding=width<620?16:32,available=contentRight-contentLeft;
-        const int homeWidth=std::min(760,available-padding*2);
+        const int padding=width<620?10:20,available=contentRight-contentLeft;
+        const int homeWidth=std::min(800,available-padding*2);
         contentLeft+=(available-homeWidth)/2;contentRight=contentLeft+homeWidth;
-        homeCompact=height<480;homeRowHeight=homeCompact?40:56;
-        const int actionTop=homeCompact?44:82,actionHeight=homeCompact?34:38;
-        const int openWidth=homeCompact?116:128,projectWidth=homeCompact?132:144;
-        move(OPEN_DROP,contentLeft,actionTop,openWidth,actionHeight);
-        move(OPEN_FOLDER,contentLeft+openWidth+10,actionTop,projectWidth,actionHeight);
-        const int updateTop=actionTop+actionHeight+8,updateWidth=std::min(240,homeWidth);
-        move(SOFTWARE_UPDATE,contentLeft,updateTop,updateWidth,30);
-        if(homeWidth-updateWidth>=184)move(SOFTWARE_UPDATE_STATUS,contentLeft+updateWidth+12,updateTop,
-            homeWidth-updateWidth-12,34);
-        const int recentTop=homeCompact?166:226;
-        homeRecentVisible=!homeCompact||bottom>=recentTop+124;
-        const int protectionTop=homeRecentVisible?std::max(recentTop+44,bottom-(homeCompact?80:94)):bottom-80;
-        homeProtectionRect={S(contentLeft),S(protectionTop+24),S(contentRight),S(bottom-4)};
-        homeRecentRect={S(contentLeft),S(recentTop),S(contentRight),S(std::max(recentTop,protectionTop-16))};
+        homeCompact=height<460;homeRowHeight=homeCompact?42:56;
+        const int actionTop=homeCompact?44:64,actionHeight=homeCompact?34:44;
+        const int gap=homeWidth<440?6:10,unit=(homeWidth-2*gap)/3;
+        move(OPEN_DROP,contentLeft,actionTop,unit,actionHeight);
+        move(OPEN_FOLDER,contentLeft+unit+gap,actionTop,unit,actionHeight);
+        move(HOME_PREVIEW,contentLeft+2*(unit+gap),actionTop,homeWidth-2*(unit+gap),actionHeight);
+
+        // Reserve the update and protection controls before sizing the history list.
+        const int updateTop=bottom-(homeCompact?42:54),updateWidth=homeWidth>=460?188:homeWidth;
+        move(SOFTWARE_UPDATE,contentLeft,updateTop,updateWidth,homeCompact?34:38);
+        if(homeWidth>updateWidth) {
+            const int w=homeWidth-updateWidth-14,h=homeCompact?34:38;
+            const auto status=SoftwareUpdateStatus(softwareUpdater.Snapshot());
+            RECT measure{0,0,S(w),0};
+            HDC dc=GetDC(window);auto old=SelectObject(dc,metaFont);
+            DrawTextW(dc,status.c_str(),-1,&measure,DT_CALCRECT|DT_WORDBREAK|DT_NOPREFIX);
+            SelectObject(dc,old);ReleaseDC(window,dc);
+            const int offset=std::max(0,(h-MulDiv(measure.bottom,96,dpi))/2);
+            move(SOFTWARE_UPDATE_STATUS,contentLeft+updateWidth+14,updateTop+offset,w,h-offset);
+        }
+        const int protectionTop=updateTop-(homeCompact?90:120);
+        homeProtectionRect={S(contentLeft),S(protectionTop),S(contentRight),S(updateTop-(homeCompact?8:14))};
+        move(HOME_SETTINGS,contentRight-82,protectionTop+5,74,28);
+        if(!activityVisible)move(VERIFY_PRIVACY,contentRight-204,protectionTop+5,118,28);
+        const int recentTop=actionTop+actionHeight+(homeCompact?42:58);
+        homeRecentVisible=protectionTop-recentTop>=homeRowHeight+8;
+        homeRecentRect={S(contentLeft),S(recentTop),S(contentRight),S(std::max(recentTop,protectionTop-8))};
         recentRows=std::clamp(MulDiv(homeRecentRect.bottom-homeRecentRect.top,96,dpi)/homeRowHeight,0,6);
         for(int i=0;i<6;++i)SetWindowTextW(GetDlgItem(window,RECENT_FIRST+i*3),L"");
         if(recentOffset>=recentWorkspace.entries.size())recentOffset=0;
-        if(homeRecentVisible){
-            move(RECENT_CLEAR,contentRight-88,recentTop-30,88,24);
-            move(RECENT_PREV,contentRight-156,recentTop-30,28,24);move(RECENT_NEXT,contentRight-124,recentTop-30,28,24);
+        if(homeRecentVisible&&!Blocked()&&!recentWorkspace.entries.empty()){
+            move(RECENT_CLEAR,contentRight-96,recentTop-34,96,30);
+            if(recentOffset||recentWorkspace.entries.size()>static_cast<size_t>(recentRows)){
+                move(RECENT_PREV,contentRight-166,recentTop-34,30,30);
+                move(RECENT_NEXT,contentRight-132,recentTop-34,30,30);
+            }
         }
         EnableWindow(GetDlgItem(window,RECENT_PREV),!Blocked()&&recentOffset>0);
         EnableWindow(GetDlgItem(window,RECENT_NEXT),!Blocked()&&recentRows>0&&recentOffset+recentRows<recentWorkspace.entries.size());
@@ -1366,8 +1367,6 @@ void Layout()
             move(RECENT_FIRST+i*3+1,contentRight-74,y+(homeRowHeight-28)/2,32,28);
             move(RECENT_FIRST+i*3+2,contentRight-38,y+(homeRowHeight-28)/2,32,28);
         }
-        move(HOME_SETTINGS,contentRight-68,protectionTop,68,22);move(HOME_PREVIEW,contentRight-188,protectionTop,112,22);
-        if(!activityVisible&&!homeCompact)move(VERIFY_PRIVACY,contentRight-150,10,150,24);
     }
     else if(page==Page::Settings) {
         settingsWide=contentRight-contentLeft>=700&&height>=440;
@@ -1591,38 +1590,61 @@ void Layout()
         contentCardRect={S(contentLeft),S(top),S(contentRight),S(bottom)};
     }
     else if(page==Page::ShareSources) {
-        const int w=contentRight-contentLeft, third=(w-8)/3;
-        move(SHARE_DISPLAY,contentLeft,48,third,28);
-        move(SHARE_WINDOW,contentLeft+third+4,48,third,28);
-        move(SHARE_TAB,contentLeft+2*(third+4),48,w-2*(third+4),28);
-        move(DEST_MONITOR,contentLeft,81,w,28);
-        move(SHARE_HINT,contentLeft,116,w,40);
+        if(contentRight-contentLeft>=480){contentLeft+=16;contentRight-=16;}
+        const int w=contentRight-contentLeft;
+        const bool roomy=height>=420;
+        const int top=roomy?60:46,gap=roomy?8:4,buttonHeight=roomy?36:28,third=(w-2*gap)/3;
+        move(SHARE_DISPLAY,contentLeft,top,third,buttonHeight);
+        move(SHARE_WINDOW,contentLeft+third+gap,top,third,buttonHeight);
+        move(SHARE_TAB,contentLeft+2*(third+gap),top,w-2*(third+gap),buttonHeight);
+        const int targetY=top+buttonHeight+(roomy?14:6),hintY=targetY+(roomy?46:38);
+        move(DEST_MONITOR,contentLeft,targetY,w,196);
+        move(SHARE_HINT,contentLeft,hintY,w,40);
+        const int listY=hintY+(roomy?44:40),footerY=bottom-buttonHeight-(roomy?10:2);
         if(!masked&&privacy.applied&&topologyKnown&&!cloned&&(sourceCategory!=SHARE_TAB||!Blocked()))
-            move(SHARE_LIST,contentLeft,162,w,std::max(24,bottom-200));
-        move(SHARE_REFRESH,contentLeft,bottom-32,84,28);
-        move(SHARE_CANCEL,contentRight-188,bottom-32,72,28);
-        move(SHARE_CONFIRM,contentRight-112,bottom-32,112,28);
+            move(SHARE_LIST,contentLeft,listY,w,std::max(24,footerY-listY-(roomy?12:6)));
+        const int confirmWidth=w>=480?144:116,cancelWidth=w>=480?96:76;
+        move(SHARE_REFRESH,contentLeft,footerY,w>=480?104:84,buttonHeight);
+        move(SHARE_CANCEL,contentRight-confirmWidth-gap-cancelWidth,footerY,cancelWidth,buttonHeight);
+        move(SHARE_CONFIRM,contentRight-confirmWidth,footerY,confirmWidth,buttonHeight);
     }
     else if(page==Page::Presentation) {
+        if(contentRight-contentLeft>=480){contentLeft+=16;contentRight-=16;}
         const int w=contentRight-contentLeft;
-        const bool shortWindow=height<360;
-        if(shortWindow){const int half=(w-6)/2;move(SOURCE_MONITOR,contentLeft,48,half,28);move(DEST_MONITOR,contentLeft+half+6,48,w-half-6,28);}
-        else {move(SOURCE_MONITOR,contentLeft+52,48,w-52,28);move(DEST_MONITOR,contentLeft+52,80,w-52,28);}
-        const int startY=shortWindow?84:116;
-        move(REFRESH_DISPLAYS,contentLeft,startY,88,28);move(VERIFY_PRIVACY,contentLeft+92,startY,104,28);
-        move(MIRROR_START,contentLeft+196,startY,98,28);move(MIRROR_STOP,contentLeft+298,startY,42,28);
-        const int actionsY=shortWindow?116:154;
-        move(PREVIEW_TOGGLE,contentLeft,actionsY,132,26);move(PROJECTION_HELP,contentLeft+136,actionsY,96,26);
-        move(DIAGNOSTICS_OPEN,contentLeft+236,actionsY,96,26);
-        projectionStepsBounds={S(contentLeft),S(actionsY+30),S(contentRight),S(actionsY+(shortWindow?70:82))};
-        const int previewTop=shortWindow?188:actionsY+88;
-        const int maxHeight=std::max(0,bottom-previewTop-(shortWindow?20:height<500?32:80));
+        const bool wide=w>=540,roomy=height>=420,stacked=!wide&&roomy;
+        const int top=roomy?60:44,gap=wide?8:4,buttonHeight=roomy?36:28;
+        const int sourceWidth=stacked?w:(w-gap)/2;
+        // Win32 combo height includes the expanded list. The closed field uses its item height.
+        move(SOURCE_MONITOR,contentLeft,top,sourceWidth,196);
+        move(DEST_MONITOR,stacked?contentLeft:contentLeft+sourceWidth+gap,top+(stacked?42:0),stacked?w:w-sourceWidth-gap,196);
+        const int startY=top+(stacked?42:0)+(roomy?46:36);
+        const int refreshWidth=wide?100:72,verifyWidth=wide?134:102,stopWidth=wide?78:50;
+        const int startWidth=std::min(wide?154:130,w-refreshWidth-verifyWidth-stopWidth-3*gap);
+        move(REFRESH_DISPLAYS,contentLeft,startY,refreshWidth,buttonHeight);
+        move(VERIFY_PRIVACY,contentLeft+refreshWidth+gap,startY,verifyWidth,buttonHeight);
+        move(MIRROR_START,contentRight-stopWidth-gap-startWidth,startY,startWidth,buttonHeight);
+        move(MIRROR_STOP,contentRight-stopWidth,startY,stopWidth,buttonHeight);
+        const int stepsTop=startY+buttonHeight+(roomy?10:4),stepsBottom=stepsTop+(wide?26:38);
+        projectionStepsBounds={S(contentLeft),S(stepsTop),S(contentRight),S(stepsBottom)};
+        const int actionsY=bottom-buttonHeight-(roomy?10:2);
+        const int helpWidth=wide?116:100,diagnosticsWidth=wide?124:100;
+        move(PREVIEW_TOGGLE,contentLeft,actionsY,std::min(150,w-helpWidth-diagnosticsWidth-2*gap),buttonHeight);
+        move(PROJECTION_HELP,contentRight-helpWidth-gap-diagnosticsWidth,actionsY,helpWidth,buttonHeight);
+        move(DIAGNOSTICS_OPEN,contentRight-diagnosticsWidth,actionsY,diagnosticsWidth,buttonHeight);
+        const int previewTop=stepsBottom+(roomy?10:2),statusGap=roomy?10:4;
+        const int statusHeight=height>=500?60:roomy?44:height>=310?40:22;
+        const int maxHeight=std::max(0,actionsY-previewTop-statusGap-statusHeight);
         double aspect=16.0/9;const int dst=static_cast<int>(SendMessageW(destinationMonitor,CB_GETCURSEL,0,0));
         if(dst>=0&&dst<static_cast<int>(monitors.size())){const auto& r=monitors[dst].bounds;aspect=double(r.right-r.left)/std::max(1L,r.bottom-r.top);}
-        int pw=w,ph=static_cast<int>(pw/aspect);if(ph>maxHeight){ph=maxHeight;pw=static_cast<int>(ph*aspect);}
-        previewBounds={S(contentLeft+(w-pw)/2),S(previewTop),S(contentLeft+(w+pw)/2),S(previewTop+ph)};
-        if(!recoveryVisible&&ph>=48&&!Blocked()){MoveWindow(projectionPreview,previewBounds.left,previewBounds.top,previewBounds.right-previewBounds.left,previewBounds.bottom-previewBounds.top,FALSE);reveal(projectionPreview);}
-        projectionStatusBounds={S(contentLeft),S(!recoveryVisible&&ph>=48?previewTop+ph+6:previewTop),S(contentRight),S(bottom)};
+        int pw=w,ph=maxHeight;
+        if(previewEnabled&&mirror&&mirror->Running()){
+            ph=static_cast<int>(pw/aspect);if(ph>maxHeight){ph=maxHeight;pw=static_cast<int>(ph*aspect);}
+        }
+        const int frameY=previewTop+(maxHeight-ph)/2;
+        previewBounds={S(contentLeft+(w-pw)/2),S(frameY),S(contentLeft+(w+pw)/2),S(frameY+ph)};
+        const bool showPreview=!recoveryVisible&&ph>=48&&!Blocked();
+        if(showPreview){MoveWindow(projectionPreview,previewBounds.left,previewBounds.top,previewBounds.right-previewBounds.left,previewBounds.bottom-previewBounds.top,FALSE);reveal(projectionPreview);}
+        projectionStatusBounds={S(contentLeft),S(showPreview?previewTop+maxHeight+statusGap:previewTop),S(contentRight),S(actionsY)};
         MoveWindow(GetDlgItem(window,PROJECTION_STATUS),projectionStatusBounds.left,projectionStatusBounds.top,projectionStatusBounds.right-projectionStatusBounds.left,projectionStatusBounds.bottom-projectionStatusBounds.top,FALSE);
         reveal(GetDlgItem(window,PROJECTION_STATUS));
     }
@@ -1641,15 +1663,16 @@ void Layout()
         move(LAYOUT_MENU,contentRight-24,2,24,24);
         move(PIN_WINDOW,contentRight-50,2,24,24);move(MASK,contentRight-76,2,24,24);
     } else if(!focusMode&&page!=Page::Content) {
-        move(LAYOUT_MENU,contentRight-28,8,28,28);
-        move(PIN_WINDOW,contentRight-60,8,28,28);
-        if(page==Page::Home)move(THEME_TOGGLE,contentRight-92,8,28,28);
+        const int toolsTop=page==Page::Home&&!homeCompact?16:8;
+        move(LAYOUT_MENU,contentRight-28,toolsTop,28,28);
+        move(PIN_WINDOW,contentRight-60,toolsTop,28,28);
+        if(page==Page::Home)move(THEME_TOGGLE,contentRight-92,toolsTop,28,28);
     }
     if(!focusMode&&page!=Page::Quick&&page!=Page::Sets) {
-        const int x=page==Page::Content?contentRight-(!viewingFile?148:200):page==Page::Home?contentRight-124:contentRight-124;
+        const int x=contentRight-(page==Page::Home?124:92);
         // On content pages this command is also available in the overflow menu;
         // keep the existing tab strip clear at laptop widths.
-        if(page!=Page::Content&&page!=Page::Browser)move(QUICK_SWITCH,x,8,28,28);
+        if(page!=Page::Content&&page!=Page::Browser)move(QUICK_SWITCH,x,page==Page::Home&&!homeCompact?16:8,28,28);
     }
     if(splitterRect.right<=splitterRect.left&&(splitterDragging||splitterHovered)) {
         splitterDragging=splitterHovered=false;
@@ -1809,10 +1832,12 @@ void RefreshFonts()
         SendMessageW(button, WM_SETFONT, (WPARAM)uiFont, TRUE);
     for(HWND control:{findInput,sizeInput,opacityInput,iconSizeInput,webAddress,sourceMonitor,destinationMonitor,projectTree.Handle(),quickInput,quickList,setName,pdfPages,pdfGoto,cueList,meetingList,meetingEditor,meetingSpeaker,meetingBegin,meetingEnd,meetingSearch,diagnosticsText,shareList,GetDlgItem(window,SHARE_HINT)})if(control)SendMessageW(control,WM_SETFONT,(WPARAM)uiFont,TRUE);
     if(quickList)SendMessageW(quickList,LB_SETITEMHEIGHT,0,S(48));
+    if(shareList)SendMessageW(shareList,LB_SETITEMHEIGHT,0,S(38));
     if(pdfPages)SendMessageW(pdfPages,LB_SETITEMHEIGHT,0,S(142));
     if(cueList)SendMessageW(cueList,LB_SETITEMHEIGHT,0,S(26));
     if(meetingList)SendMessageW(meetingList,LB_SETITEMHEIGHT,0,S(56));
     if(homeVersion)SendMessageW(homeVersion,WM_SETFONT,(WPARAM)metaFont,TRUE);
+    SendDlgItemMessageW(window,SOFTWARE_UPDATE_STATUS,WM_SETFONT,(WPARAM)metaFont,TRUE);
     projectTree.SetDpi(dpi);
     if (oldUi)
         DeleteObject(oldUi);
@@ -2541,9 +2566,27 @@ LRESULT CALLBACK ProjectionPreviewProc(HWND h,UINT msg,WPARAM wp,LPARAM lp,UINT_
 {
     if(msg==WM_ERASEBKGND)return 1;
     if(msg==WM_PAINT){PAINTSTRUCT ps{};auto dc=BeginPaint(h,&ps);
-        if(!mirror||!mirror->PreviewHasFrame()){RECT r{};GetClientRect(h,&r);FillRect(dc,&r,static_cast<HBRUSH>(GetStockObject(BLACK_BRUSH)));
-            const bool small=r.right<S(240)||r.bottom<S(72);InflateRect(&r,-S(10),-S(6));const auto label=small?T(previewEnabled?L"Chưa phát":L"Xem trước: tắt",previewEnabled?L"Not sending":L"Preview off"):!previewEnabled?T(L"Xem trước đang tắt. Bấm Hiện xem trước để bật.",L"Preview is off. Select Show preview to enable it."):T(L"Chưa có khung hình gửi đi. Bắt đầu trình chiếu để xem nội dung đang phát.",L"No outgoing frame yet. Start projection to preview what is being sent.");
-            DrawTextAt(dc,label,r,RGB(190,190,190),metaFont,DT_CENTER|DT_WORDBREAK);}
+        if(!previewEnabled||!mirror||!mirror->PreviewHasFrame()){
+            RECT r{};GetClientRect(h,&r);
+            FillRect(dc,&r,bgBrush);FillRoundRect(dc,r,CARD,S(12));
+            const bool sending=mirror&&mirror->Running();
+            const auto heading=!previewEnabled?T(L"Đã tắt xem trước",L"Preview off"):
+                sending?T(L"Đang chờ hình ảnh",L"Waiting for video"):T(L"Chưa chia sẻ",L"Not sharing yet");
+            const auto hint=!previewEnabled?T(L"Bấm “Hiện xem trước” để bật lại.",L"Select “Show preview” to turn it back on."):
+                sending?T(L"Hình ảnh sẽ xuất hiện khi nguồn sẵn sàng.",L"The preview will appear when the source is ready."):
+                monitors.size()==1?T(L"Nhấn Win + P và chọn Extend để dùng màn hình thứ hai.",L"Press Win + P and choose Extend to use a second display."):
+                T(L"Bấm “Chọn nguồn” để chia sẻ màn hình, cửa sổ hoặc tab.",L"Choose a source to share a screen, window or tab.");
+            const bool showHint=r.right>=S(320)&&r.bottom>=S(98),showIcon=r.right>=S(220)&&r.bottom>=S(144);
+            const int detailHeight=showHint?(r.right>=S(460)?S(24):S(42)):0;
+            int y=(r.bottom-S(26)-detailHeight-(showIcon?S(44):0))/2;
+            if(showIcon){
+                DrawCodicon(dc,previewEnabled?0xea7a:0xeae7,{0,y,r.right,y+S(36)},MUTED,S(32),false);
+                y+=S(44);
+            }
+            if(r.right<S(165))DrawCodicon(dc,previewEnabled?0xea7a:0xeae7,r,MUTED,S(22));
+            else DrawTextAt(dc,heading,{S(6),y,r.right-S(6),y+S(26)},TEXT,showHint?brandFont:uiFont,DT_CENTER|DT_VCENTER|DT_SINGLELINE|DT_END_ELLIPSIS);
+            if(showHint)DrawTextAt(dc,hint,{S(12),y+S(30),r.right-S(12),r.bottom-S(4)},MUTED,metaFont,DT_CENTER|DT_WORDBREAK);
+        }
         EndPaint(h,&ps);return 0;}
     return DefSubclassProc(h,msg,wp,lp);
 }
@@ -2618,10 +2661,10 @@ void UpdateSharePicker()
     EnableWindow(GetDlgItem(window,SHARE_CONFIRM),canConfirm);
     EnableWindow(GetDlgItem(window,SHARE_REFRESH),canList);
     const wchar_t *hint=sourceCategory==SHARE_DISPLAY?
-        T(L"Chọn màn hình muốn phát. QuietShare phải nằm trên màn hình đó.",L"Choose a screen to share. QuietShare must be on that screen."):
+        T(L"Chọn màn hình đang mở QuietShare.",L"Choose the screen that contains QuietShare."):
         sourceCategory==SHARE_WINDOW?
-        T(L"Chọn cửa sổ ứng dụng đang mở, rồi bấm Chia sẻ.",L"Choose an open application window, then select Share."):
-        T(L"Chọn tab trong QuietShare. Mở tab khác để xem riêng bất cứ lúc nào.",L"Choose a QuietShare tab. You can browse another tab privately.");
+        T(L"Để chia sẻ Edge, chọn cửa sổ Edge trong danh sách.",L"To share Edge, select its window from the list."):
+        T(L"Chọn một tab của QuietShare. Các tab khác vẫn riêng tư.",L"Choose a QuietShare tab. Other tabs stay private.");
     if(!canList)hint=T(L"Nguồn đang khóa. Kiểm tra WGC và chế độ mở rộng màn hình.",L"Sources are locked. Check WGC and extended display mode.");
     else if(shareSources.empty())hint=sourceCategory==SHARE_TAB?
         T(L"Mở một trang trong trình duyệt QuietShare rồi thử lại.",L"Open a page in the QuietShare browser, then try again."):
@@ -3018,13 +3061,14 @@ void Paint(HDC dc)
 {
     RECT client{};GetClientRect(window,&client);
     if(page==Page::Home){HBRUSH home=CreateSolidBrush(HOME_BG);FillRect(dc,&client,home);DeleteObject(home);}else FillRect(dc,&client,bgBrush);
-    if(!focusMode&&activityVisible)DrawSidebar(dc,railWidth,client.bottom,true);
+    if(!focusMode&&activityVisible)DrawSidebar(dc,railWidth,client.bottom,compactUi);
     RECT title{S(contentLeft),S(12),S(contentRight),S(40)};
     if(page==Page::Settings){title.left=S(contentLeft);title.right=S(contentRight-140);}
-    if(page==Page::Home){title.right=S(contentRight-132);title.top=S(homeCompact?8:28);title.bottom=S(homeCompact?36:62);}
+    if(page==Page::Presentation||page==Page::ShareSources)title.right=S(contentRight-100);
+    if(page==Page::Home){title.right=S(contentRight-132);title.top=S(homeCompact?8:14);title.bottom=S(homeCompact?36:46);}
     if(!focusMode && page!=Page::Content && !(page==Page::Browser&&browser.Enabled()))DrawTextAt(dc,page==Page::Home?T(L"Trang chủ",L"Home"):
         page==Page::Settings?T(L"Cài đặt",L"Settings"):page==Page::Diagnostics?T(L"Chẩn đoán",L"Diagnostics"):page==Page::Meeting?T(L"Cuộc họp",L"Meetings"):page==Page::Browser?T(L"Trình duyệt",L"Browser"):page==Page::Quick?T(L"Chuyển nhanh",L"Quick switch"):
-        page==Page::Sets?T(L"Bộ thuyết trình",L"Presentation sets"):page==Page::ShareSources?T(L"Chọn nguồn chia sẻ",L"Choose what to share"):T(L"Trình chiếu",L"Presentation"),title,TEXT,page==Page::Home&&homeCompact?brandFont:titleFont,DT_LEFT|DT_VCENTER|DT_SINGLELINE|DT_END_ELLIPSIS);
+        page==Page::Sets?T(L"Bộ thuyết trình",L"Presentation sets"):page==Page::ShareSources?(mirror&&mirror->Running()?T(L"Đổi nguồn",L"Switch source"):T(L"Chọn nguồn",L"Choose source")):T(L"Trình chiếu",L"Presentation"),title,TEXT,page==Page::Home&&homeCompact?brandFont:titleFont,DT_LEFT|DT_VCENTER|DT_SINGLELINE|DT_END_ELLIPSIS);
     if(page==Page::Content || focusMode) {
         FillRoundRect(dc,contentCardRect,CARD,S(2));
         if(explorerRect.right>explorerRect.left) {
@@ -3046,7 +3090,7 @@ void Paint(HDC dc)
             const wchar_t *body=storageBlocked?T(L"Bản lưu cũ được giữ nguyên. Kiểm tra quyền đọc tệp lời nhắc.",L"Old script preserved. Check access to the saved script."):
                 masked?revealHint.c_str():
                 cloned?T(L"Win+P > Extend, hoặc chia sẻ riêng một cửa sổ.",L"Use Win+P > Extend, or share an individual window."):
-                T(L"Bấm Kiểm tra WGC ở thanh bên hoặc Tổng quan. Nội dung chỉ mở sau khi canary đạt.",L"Verify WGC from the activity bar or Overview. Content opens only after the canary passes.");
+                T(L"Chọn Kiểm tra WGC trên thanh bên hoặc Trang chủ để mở nội dung.",L"Select Verify WGC in the sidebar or on Home to unlock your content.");
             DrawCenteredMessage(dc,contentCardRect,heading,body);
         }
     }
@@ -3063,33 +3107,52 @@ void Paint(HDC dc)
             Blocked()?browserPrivacyHint.c_str():browser.Status(english).c_str());
     }
     else if(page==Page::Home) {
-        if(homeRecentVisible){
-        DrawTextAt(dc,T(L"Gần đây",L"Recent"),{S(contentLeft),homeRecentRect.top-S(32),S(contentRight-164),homeRecentRect.top-S(8)},TEXT,uiFont);
-        if(!Blocked())for(int i=1;i<recentRows&&recentOffset+i<recentWorkspace.entries.size();++i){
-            RECT separator{homeRecentRect.left,homeRecentRect.top+S(i*homeRowHeight),homeRecentRect.right,homeRecentRect.top+S(i*homeRowHeight)+1};
-            HBRUSH line=CreateSolidBrush(DIVIDER);FillRect(dc,&separator,line);DeleteObject(line);
+        if(homeRecentVisible) {
+            const RECT& list=homeRecentRect;
+            DrawTextAt(dc,T(L"Gần đây",L"Recent"),{list.left,list.top-S(34),list.right-S(172),list.top-S(4)},TEXT,brandFont);
+            if(Blocked()||recentWorkspace.entries.empty()) {
+                const int mid=(list.top+list.bottom)/2;
+                const bool tall=list.bottom-list.top>=S(112);
+                if(tall)DrawCodicon(dc,Blocked()?0xeb53:0xea82,
+                    {list.left,mid-S(46),list.right,mid-S(12)},MUTED,S(26));
+                const int y=mid+(tall?4:0);
+                const auto hint=Blocked()?T(L"Lịch sử đang khóa",L"History locked"):
+                    T(L"Chưa có file hay dự án gần đây",L"No recent files or projects");
+                DrawTextAt(dc,hint,{list.left,y-S(12),list.right,y+S(12)},TEXT,uiFont,DT_CENTER|DT_VCENTER|DT_SINGLELINE);
+                if(tall)DrawTextAt(dc,Blocked()?T(L"Kiểm tra WGC để xem lịch sử.",L"Verify WGC to view your history."):
+                    T(L"Kéo file vào đây để mở.",L"Drop a file here to open it."),
+                    {list.left,y+S(14),list.right,y+S(38)},MUTED,uiFont,DT_CENTER|DT_VCENTER|DT_SINGLELINE);
+            }
+            const int count=Blocked()?0:std::min(recentRows,static_cast<int>(recentWorkspace.entries.size()-recentOffset));
+            HBRUSH rule=CreateSolidBrush(DIVIDER);
+            for(int i=0;i<std::max(1,count);++i) {
+                const int y=list.top+S(i*homeRowHeight);
+                RECT separator{list.left,y,list.right,y+1};FillRect(dc,&separator,rule);
+            }
+            DeleteObject(rule);
         }
-        if(Blocked()||recentWorkspace.entries.empty()||!recentRows){
-            auto hint=Blocked()?T(L"Xác minh WGC để xem lịch sử.",L"Verify WGC to view your history."):
-                !recentRows?T(L"Tăng chiều cao cửa sổ để xem lịch sử.",L"Increase window height to view history."):
-                T(L"Chưa có file hay dự án gần đây.",L"No recent files or projects yet.");
-            RECT empty=homeRecentRect;InflateRect(&empty,0,-S(8));DrawTextAt(dc,hint,empty,MUTED,uiFont,DT_LEFT|DT_VCENTER|DT_SINGLELINE|DT_END_ELLIPSIS);
-        }
-        }
-        const int protectionTop=MulDiv(homeProtectionRect.top,96,dpi)-24;
-        RECT separator{homeProtectionRect.left,S(protectionTop-8),homeProtectionRect.right,S(protectionTop-8)+1};
-        HBRUSH divider=CreateSolidBrush(DIVIDER);FillRect(dc,&separator,divider);DeleteObject(divider);
-        DrawTextAt(dc,T(L"Trạng thái bảo vệ",L"Protection status"),{S(contentLeft),S(protectionTop),S(contentRight-76),S(protectionTop+22)},TEXT,uiFont);
+        const RECT& panel=homeProtectionRect;
+        FillRoundRect(dc,panel,HOME_CARD,S(16));
+        const bool brief=panel.right-panel.left<S(420);
+        const int inset=S(14);
+        DrawTextAt(dc,brief?T(L"Bảo vệ",L"Protection"):T(L"Trạng thái bảo vệ",L"Protection status"),
+            {panel.left+inset,panel.top+S(4),panel.right-S(activityVisible?86:208),panel.top+S(34)},TEXT,brandFont,
+            DT_LEFT|DT_VCENTER|DT_SINGLELINE|DT_END_ELLIPSIS);
         DWORD affinity=0;const bool excluded=GetWindowDisplayAffinity(window,&affinity)&&affinity==0x11;
-        RECT line=homeProtectionRect;line.left+=S(34);line.right-=S(12);line.top+=S(homeCompact?3:7);line.bottom=line.top+S(homeCompact?18:24);
-        DrawCodicon(dc,excluded?0xeb77:0xeb53,{homeProtectionRect.left+S(10),line.top,homeProtectionRect.left+S(28),line.bottom},excluded?GREEN:AMBER,S(16));
-        DrawTextAt(dc,excluded?T(L"Windows đã nhận loại trừ capture",L"Windows accepted capture exclusion"):
-            T(L"Windows chưa nhận loại trừ capture",L"Windows has not accepted capture exclusion"),line,excluded?TEXT:AMBER,metaFont,DT_LEFT|DT_VCENTER|DT_SINGLELINE|DT_END_ELLIPSIS);
-        line.top+=S(homeCompact?20:26);line.bottom+=S(homeCompact?20:26);
-        DrawCodicon(dc,0xeb53,{homeProtectionRect.left+S(10),line.top,homeProtectionRect.left+S(28),line.bottom},theme.monochrome?MUTED:AMBER,S(16));
-        DrawTextAt(dc,homeCompact?T(L"Người xem: chưa được xác minh",L"Viewer: unverified"):
-            T(L"Người xem / đầu nhận vật lý chưa được xác minh",L"Viewer / physical receiver unverified"),line,theme.monochrome?MUTED:AMBER,metaFont,DT_LEFT|DT_VCENTER|DT_SINGLELINE|DT_END_ELLIPSIS);
-
+        const int lineHeight=S(homeCompact?20:25);
+        RECT line{panel.left+inset,panel.top+S(homeCompact?34:40),panel.right-inset,0};
+        auto statusLine=[&](wchar_t glyph,const wchar_t* label,COLORREF icon,COLORREF ink) {
+            line.bottom=line.top+lineHeight;
+            DrawCodicon(dc,glyph,{line.left,line.top,line.left+S(18),line.bottom},icon,S(16));
+            DrawTextAt(dc,label,{line.left+S(26),line.top,line.right,line.bottom},ink,uiFont,
+                DT_LEFT|DT_VCENTER|DT_SINGLELINE|DT_END_ELLIPSIS);
+            line.top=line.bottom;
+        };
+        statusLine(excluded?0xeab2:0xea74,excluded?
+            T(L"Windows đã chấp nhận loại trừ",L"Windows accepted exclusion"):
+            T(L"Windows chưa loại trừ cửa sổ",L"Windows exclusion pending"),excluded?GREEN:AMBER,excluded?TEXT:AMBER);
+        statusLine(0xea70,brief?T(L"Chưa xác minh phía người xem",L"Viewer unverified"):
+            T(L"Chưa xác minh hình ảnh phía người xem",L"The viewer’s screen has not been verified"),MUTED,MUTED);
     }
     else if(page==Page::Settings) {
         FillRect(dc,&settingsCardRect,bgBrush);
@@ -3129,15 +3192,22 @@ void Paint(HDC dc)
         RestoreDC(dc,saved);
     }
     else if(page==Page::Presentation) {
-        if(MulDiv(client.bottom,96,dpi)>=360){
-            DrawTextAt(dc,T(L"Nguồn",L"Source"),{S(contentLeft),S(48),S(contentLeft+48),S(76)},MUTED,metaFont);
-            DrawTextAt(dc,T(L"Đích",L"Target"),{S(contentLeft),S(80),S(contentLeft+48),S(108)},MUTED,metaFont);
-        }
         DWORD affinity=0;const bool excluded=GetWindowDisplayAffinity(window,&affinity)&&affinity==0x11;
-        std::wstring steps=excluded?T(L"Windows: loại trừ đã nhận",L"Windows: exclusion accepted"):T(L"Windows: chưa nhận loại trừ",L"Windows: exclusion not accepted");
-        steps+=mirror&&mirror->IsVerified()?T(L"  |  WGC: đạt",L"  |  WGC: passed"):T(L"  |  WGC: chưa đạt",L"  |  WGC: not passed");
-        steps+=T(L"\nĐầu nhận: chưa xác minh",L"\nPhysical receiver: unverified");
-        if(projectionStepsBounds.bottom>projectionStepsBounds.top)DrawTextAt(dc,steps,projectionStepsBounds,MUTED,metaFont,DT_LEFT|DT_WORDBREAK);
+        const bool verified=mirror&&mirror->IsVerified(),wide=contentRight-contentLeft>=540;
+        const RECT row=projectionStepsBounds;
+        const int width=row.right-row.left,midY=wide?row.bottom:(row.top+row.bottom)/2;
+        const int second=row.left+(wide?width*40/100:width-S(132)),third=wide?row.left+width*64/100:row.left;
+        auto status=[&](RECT cell,bool ok,const wchar_t* label){
+            RECT icon=cell;icon.right=icon.left+S(17);cell.left+=S(22);
+            DrawCodicon(dc,ok?0xeab2:0xea74,icon,ok?GREEN:MUTED,S(14));
+            DrawTextAt(dc,label,cell,MUTED,metaFont,DT_LEFT|DT_VCENTER|DT_SINGLELINE|DT_END_ELLIPSIS);
+        };
+        status({row.left,row.top,second,midY},excluded,excluded?
+            T(L"Windows đã nhận loại trừ",L"Windows exclusion accepted"):
+            T(L"Windows chưa loại trừ",L"Windows exclusion pending"));
+        status({second,row.top,wide?third:row.right,midY},verified,verified?
+            T(L"WGC đã đạt",L"WGC passed"):T(L"WGC chưa đạt",L"WGC unverified"));
+        status({third,wide?row.top:midY,row.right,row.bottom},false,T(L"Đầu nhận chưa xác minh",L"Receiver unverified"));
         // The native status child exposes this fixed diagnostic text to assistive tools.
     }
     else if(page==Page::Meeting) {if(Blocked())DrawCenteredMessage(dc,contentCardRect,T(L"Transcript đang khóa",L"Transcript locked"),T(L"Kiểm tra WGC để xem nội dung.",L"Verify WGC to view the content."));}
@@ -3160,7 +3230,11 @@ void Paint(HDC dc)
         dirty?T(L"Đang lưu...",L"Saving..."):!sizeError.empty()?sizeError:!findMessage.empty()?findMessage:
         !importError.empty()?importError:IsPdf()?std::to_wstring(pdfViewer.GetState().page+1)+L" / "+std::to_wstring(pdfViewer.PageCount()):
         viewingFile?ActiveContent().displayName:L"";
-    if(page==Page::Home&&!projectionStoppedNotice&&!saveFailed&&importError.empty())label=L"QuietShare " QUIETSHARE_VERSION_WIDE;
+    if(!projectionStoppedNotice&&!saveFailed&&importError.empty()) {
+        if(page==Page::Home)label=L"QuietShare " QUIETSHARE_VERSION_WIDE;
+        if(page==Page::Presentation||page==Page::ShareSources)
+            label=mirror&&mirror->Running()?T(L"Đang chia sẻ",L"Sharing"):T(L"Chưa chia sẻ",L"Not sharing");
+    }
     size_t split=label.find(L" / ");if(split!=std::wstring::npos && !IsPdf())label=english?label.substr(split+3):label.substr(0,split);
     DrawTextAt(dc,label,footer,projectionStoppedNotice||saveFailed||!importError.empty()?AMBER:MUTED,metaFont,DT_LEFT|DT_VCENTER|DT_SINGLELINE|DT_END_ELLIPSIS);
 }
@@ -3184,23 +3258,34 @@ void DrawButtonContents(DRAWITEMSTRUCT *item)
         DrawTextAt(item->hDC,TextOf(item->hwndItem),item->rcItem,TEXT,uiFont,DT_CENTER|DT_VCENTER|DT_SINGLELINE);
         return;
     }
-    if(page==Page::Home&&(item->CtlID==OPEN_DROP||item->CtlID==OPEN_FOLDER||(item->CtlID>=RECENT_FIRST&&item->CtlID<RECENT_FIRST+18))){
-        const bool action=item->CtlID==OPEN_DROP||item->CtlID==OPEN_FOLDER;
+    if(page==Page::Home&&(item->CtlID==OPEN_DROP||item->CtlID==OPEN_FOLDER||item->CtlID==HOME_PREVIEW||item->CtlID==SOFTWARE_UPDATE||(item->CtlID>=RECENT_FIRST&&item->CtlID<RECENT_FIRST+18))){
+        const bool action=item->CtlID<RECENT_FIRST;
         const bool disabled=(item->itemState&ODS_DISABLED)!=0,hover=hoveredButton==item->hwndItem&&!disabled,pressed=(item->itemState&ODS_SELECTED)!=0;
         HBRUSH homeSurface=CreateSolidBrush(HOME_BG);FillRect(item->hDC,&item->rcItem,homeSurface);DeleteObject(homeSurface);
         RECT r=item->rcItem;InflateRect(&r,-1,-1);
         if(action){
-            const bool primary=item->CtlID==OPEN_DROP;
-            const COLORREF surface=disabled?ELEVATED:primary?(pressed?ACCENT_DARK:hover?MixThemeColor(ACCENT,HOME_BG,12):ACCENT):hover?HOVER:HOME_BG;
-            if(primary||hover)FillRoundRect(item->hDC,r,surface,S(12));
-            if(!primary){
-                HPEN border=CreatePen(PS_SOLID,1,DIVIDER);auto oldPen=SelectObject(item->hDC,border),oldBrush=SelectObject(item->hDC,GetStockObject(NULL_BRUSH));
-                RoundRect(item->hDC,r.left,r.top,r.right,r.bottom,S(12),S(12));SelectObject(item->hDC,oldBrush);SelectObject(item->hDC,oldPen);DeleteObject(border);
+            const bool update=item->CtlID==SOFTWARE_UPDATE;
+            const auto state=update?softwareUpdater.Snapshot().state:UpdateState::Current;
+            const bool primary=item->CtlID==OPEN_DROP||(update&&(state==UpdateState::Available||state==UpdateState::Ready));
+            const COLORREF base=primary?ACCENT:HOME_CARD;
+            const COLORREF surface=disabled?ELEVATED:pressed?ACCENT_DARK:hover?(primary?MixThemeColor(ACCENT,HOME_BG,14):HOVER):base;
+            if(!primary) {
+                FillRoundRect(item->hDC,r,MixThemeColor(DIVIDER,TEXT,12),S(14));
+                InflateRect(&r,-1,-1);
             }
+            FillRoundRect(item->hDC,r,surface,S(12));
             const COLORREF color=disabled?DISABLED:primary?(ThemeLuma(surface)>150?RGB(24,24,24):RGB(255,255,255)):TEXT;
-            const int mid=(r.top+r.bottom)/2;
-            DrawCodicon(item->hDC,primary?0xea7f:0xea83,{S(10),mid-S(9),S(28),mid+S(9)},color,S(16));
-            DrawTextAt(item->hDC,T(primary?L"Mở file":L"Mở dự án",primary?L"Open file":L"Open project"),{S(36),r.top,r.right-S(8),r.bottom},color,uiFont,DT_LEFT|DT_VCENTER|DT_SINGLELINE|DT_END_ELLIPSIS);
+            const auto label=TextOf(item->hwndItem);
+            const auto font=!update&&r.right>=S(158)?brandFont:uiFont;
+            auto old=SelectObject(item->hDC,font);SIZE text{};
+            GetTextExtentPoint32W(item->hDC,label.c_str(),static_cast<int>(label.size()),&text);SelectObject(item->hDC,old);
+            if((update||contentRight-contentLeft>=440)&&r.right-r.left>=text.cx+S(44)) {
+                const int x=(r.right+r.left-text.cx-S(26))/2;
+                DrawCodicon(item->hDC,update?0xea77:primary?0xea7f:item->CtlID==OPEN_FOLDER?0xeaf7:0xea70,
+                    {x,r.top,x+S(18),r.bottom},color,S(17));
+                r.left+=S(26);
+            }
+            DrawTextAt(item->hDC,label,r,color,font,DT_CENTER|DT_VCENTER|DT_SINGLELINE|DT_END_ELLIPSIS|DT_NOPREFIX);
         }else if(!Blocked()){
             const size_t index=recentOffset+(item->CtlID-RECENT_FIRST)/3;const int part=(item->CtlID-RECENT_FIRST)%3;
             if(index<recentWorkspace.entries.size()){
@@ -3220,7 +3305,10 @@ void DrawButtonContents(DRAWITEMSTRUCT *item)
                 }
             }
         }
-        if(GetFocus()==item->hwndItem){RECT focus=r;InflateRect(&focus,-3,-3);DrawFocusRect(item->hDC,&focus);}return;
+        if(GetFocus()==item->hwndItem&&!(SendMessageW(window,WM_QUERYUISTATE,0,0)&UISF_HIDEFOCUS)){
+            RECT focus=item->rcItem;InflateRect(&focus,-4,-4);DrawFocusRect(item->hDC,&focus);
+        }
+        return;
     }
     if(page==Page::Settings&&(SettingsCategoryIndex(item->CtlID)>=0||item->CtlID==SETTINGS_CATEGORY)){
         const bool selected=SettingsCategoryIndex(item->CtlID)==settingsCategory;const bool hover=hoveredButton==item->hwndItem;RECT r=item->rcItem;
@@ -3272,18 +3360,20 @@ void DrawButtonContents(DRAWITEMSTRUCT *item)
         return;
     }
     bool disabled = (item->itemState & ODS_DISABLED) != 0;
-    const bool railAction=(item->CtlID==VERIFY_PRIVACY||item->CtlID==MIRROR_ACTION||item->CtlID==NAV_MEETING)&&item->rcItem.right<=S(48);
+    const bool railAction=activityVisible&&(item->CtlID==MIRROR_ACTION||item->CtlID==NAV_MEETING||
+        (item->CtlID==VERIFY_PRIVACY&&page!=Page::Presentation));
     const bool category=SettingsCategoryIndex(item->CtlID)>=0;
     bool nav = railAction||item->CtlID == NAV_SCRIPT || item->CtlID == NAV_READ || item->CtlID == NAV_HOME || item->CtlID == NAV_SETTINGS || item->CtlID==NAV_PRESENTATION || item->CtlID==NAV_BROWSER;
     bool activeNav = (item->CtlID == NAV_SCRIPT && page == Page::Content) ||
                      (item->CtlID == NAV_READ && page == Page::Content && reading) ||
                      (item->CtlID == NAV_HOME && page == Page::Home) ||
-                     (item->CtlID == NAV_SETTINGS && page == Page::Settings) || (item->CtlID==NAV_PRESENTATION && page==Page::Presentation) || (item->CtlID==NAV_BROWSER&&page==Page::Browser) ||
+                     (item->CtlID == NAV_SETTINGS && page == Page::Settings) || (item->CtlID==NAV_PRESENTATION && (page==Page::Presentation||page==Page::ShareSources)) || (item->CtlID==NAV_BROWSER&&page==Page::Browser) ||
                      (category&&settingsCategory==SettingsCategoryIndex(item->CtlID))||(item->CtlID==MIRROR_ACTION&&mirror&&mirror->Running())||
                      (page==Page::ShareSources&&static_cast<int>(item->CtlID)==sourceCategory)||
                      (item->CtlID==NAV_MEETING&&(meetingRecorder.Running()||page==Page::Meeting))||
                      (page==Page::Meeting&&item->CtlID==MEETING_VIEW_LIST+meetingView);
-    bool primary = item->CtlID == PLAY || item->CtlID == OPEN_FILE || (item->CtlID==BROWSER_TOGGLE&&!browser.Enabled());
+    bool primary = item->CtlID == PLAY || item->CtlID == OPEN_FILE || (item->CtlID==BROWSER_TOGGLE&&!browser.Enabled()) ||
+                   item->CtlID==MIRROR_START || item->CtlID==SHARE_CONFIRM;
     bool pressed = (item->itemState & ODS_SELECTED) != 0;
     bool hover = hoveredButton == item->hwndItem && !disabled;
     bool zoom = item->CtlID == SMALLER || item->CtlID == LARGER;
@@ -3302,13 +3392,15 @@ void DrawButtonContents(DRAWITEMSTRUCT *item)
     if(page==Page::Browser&&!nav&&!(item->CtlID==BROWSER_TOGGLE&&!browser.Enabled())&&!hover&&!pressed)
         color=BG;
     const bool settingsRow=page==Page::Settings&&std::find(clippedSettingsControls.begin(),clippedSettingsControls.end(),item->hwndItem)!=clippedSettingsControls.end();
-    if(page==Page::Home&&!nav&&!primary)color=hover?HOVER:HOME_BG;
+    const bool protectionLink=page==Page::Home&&(item->CtlID==HOME_SETTINGS||(!activityVisible&&item->CtlID==VERIFY_PRIVACY));
+    if(page==Page::Home&&!nav&&!primary)color=pressed?DIVIDER:hover?HOVER:protectionLink?ELEVATED:HOME_BG;
+    if(nav&&!activeNav&&!pressed&&!hover)color=page==Page::Home?HOME_RAIL:SIDEBAR;
     if(readingToggle&&!disabled)color=hover?HOVER:ACCENT_DARK;
     if(pinnedWindow&&!disabled)color=hover?HOVER:PIN_BG;
     const bool strip=page==Page::Content||page==Page::Browser||focusMode;
     if(strip&&!nav&&!primary&&!readingToggle&&!pinnedWindow&&!hover&&!pressed)color=BG;
     const COLORREF primaryText=ThemeLuma(color)>150?RGB(24,24,24):RGB(255,255,255);
-    HBRUSH background = CreateSolidBrush(page==Page::Home?(nav?HOME_RAIL:HOME_BG):nav ? SIDEBAR : page==Page::Settings&&(zoom||stepper) ? ELEVATED : settingsRow ? CARD : BG);
+    HBRUSH background = CreateSolidBrush(page==Page::Home?(nav?HOME_RAIL:protectionLink?HOME_CARD:HOME_BG):nav ? SIDEBAR : page==Page::Settings&&(zoom||stepper) ? ELEVATED : settingsRow ? CARD : BG);
     FillRect(item->hDC, &item->rcItem, background);
     DeleteObject(background);
     RECT button = item->rcItem;
@@ -3325,7 +3417,36 @@ void DrawButtonContents(DRAWITEMSTRUCT *item)
         if(railAction&&!disabled&&((mirror&&mirror->IsVerified())||item->CtlID==NAV_MEETING))
             iconColor=item->CtlID==MIRROR_ACTION&&mirror->Running()?GREEN:
                 item->CtlID==VERIFY_PRIVACY?GREEN:meetingRecorder.Running()?RGB(220,80,72):TEXT;
-        DrawCodicon(item->hDC,glyph,button,iconColor,S(16));
+        if(activeNav&&!disabled){
+            const int middle=(button.bottom+button.top)/2;
+            FillRoundRect(item->hDC,{button.left,middle-S(8),button.left+S(3),middle+S(8)},TEXT,S(3));
+        }
+        if(compactUi)DrawCodicon(item->hDC,glyph,button,iconColor,S(17));
+        else {
+            DrawCodicon(item->hDC,glyph,{S(10),button.top,S(34),button.bottom},iconColor,S(18));
+            const auto label=item->CtlID==MIRROR_ACTION?
+                (mirror&&mirror->Running()?T(L"Dừng chiếu",L"Stop sharing"):T(L"Chia sẻ",L"Share")):
+                item->CtlID==VERIFY_PRIVACY?T(L"Kiểm tra WGC",L"Verify WGC"):TextOf(item->hwndItem);
+            DrawTextAt(item->hDC,label,{S(42),button.top,button.right-S(5),button.bottom},disabled?DISABLED:TEXT,
+                uiFont,DT_LEFT|DT_VCENTER|DT_SINGLELINE|DT_END_ELLIPSIS|DT_NOPREFIX);
+        }
+    }
+    else if(page==Page::ShareSources&&item->CtlID>=SHARE_DISPLAY&&item->CtlID<=SHARE_TAB) {
+        const auto label=TextOf(item->hwndItem);
+        RECT textBounds=button;
+        if(button.right-button.left>=S(140)){
+            auto old=SelectObject(item->hDC,uiFont);SIZE textSize{};
+            GetTextExtentPoint32W(item->hDC,label.c_str(),static_cast<int>(label.size()),&textSize);SelectObject(item->hDC,old);
+            const int x=(button.left+button.right-textSize.cx-S(26))/2;
+            DrawCodicon(item->hDC,item->CtlID==SHARE_DISPLAY?0xea7a:item->CtlID==SHARE_WINDOW?0xeb7f:0xeaae,
+                {x,button.top,x+S(18),button.bottom},activeNav?TEXT:MUTED,S(16));
+            textBounds.left+=S(26);
+        }
+        DrawTextAt(item->hDC,label,textBounds,activeNav?TEXT:MUTED,uiFont,DT_CENTER|DT_VCENTER|DT_SINGLELINE|DT_END_ELLIPSIS);
+        if(activeNav){
+            const int x=(button.left+button.right)/2;
+            FillRoundRect(item->hDC,{x-S(18),button.bottom-S(3),x+S(18),button.bottom},ACCENT,S(3));
+        }
     }
     else if(item->CtlID==WEB_BACK||item->CtlID==WEB_FORWARD||item->CtlID==WEB_RELOAD) {
         DrawCodicon(item->hDC,item->CtlID==WEB_BACK?0xea9b:item->CtlID==WEB_FORWARD?0xea9c:0xeb37,button,disabled?DISABLED:TEXT,S(14));
@@ -3487,13 +3608,24 @@ LRESULT CALLBACK MonitorComboProc(HWND control,UINT message,WPARAM wp,LPARAM lp,
     if(message==WM_MOUSEWHEEL&&page==Page::Settings&&!SendMessageW(control,CB_GETDROPPEDSTATE,0,0))return SendMessageW(window,message,wp,lp);
     if(message==WM_PAINT) {
         PAINTSTRUCT paint{};HDC dc=BeginPaint(control,&paint);RECT bounds{};GetClientRect(control,&bounds);
-        FillRoundRect(dc,bounds,ELEVATED,S(8));
+        FillRect(dc,&bounds,bgBrush);FillRoundRect(dc,bounds,ELEVATED,S(8));
         int index=(int)SendMessageW(control,CB_GETCURSEL,0,0);std::wstring text;
         if(index>=0) {
             int length=(int)SendMessageW(control,CB_GETLBTEXTLEN,index,0);
             if(length>=0 && length<512){text.resize(length+1);SendMessageW(control,CB_GETLBTEXT,index,(LPARAM)text.data());text.resize(length);}
         }
         RECT label=bounds;label.left+=S(10);label.right-=S(28);
+        if(page==Page::Presentation||page==Page::ShareSources){
+            // Keep the native full description in the drop-down and for assistive technology.
+            const auto first=text.find(L" · "),last=text.rfind(L" · ");
+            if(first!=std::wstring::npos){
+                auto old=SelectObject(dc,uiFont);
+                auto fits=[&]{SIZE size{};GetTextExtentPoint32W(dc,text.c_str(),static_cast<int>(text.size()),&size);return size.cx<=label.right-label.left;};
+                if(!fits()&&last>first)text.erase(first,last-first);
+                if(!fits())text.resize(first);
+                SelectObject(dc,old);
+            }
+        }
         DrawTextAt(dc,text,label,TEXT,uiFont,DT_LEFT|DT_VCENTER|DT_SINGLELINE|DT_END_ELLIPSIS);
         int x=bounds.right-S(14),y=(bounds.top+bounds.bottom)/2;
         HPEN pen=CreatePen(PS_SOLID,std::max(1,S(1)),GetFocus()==control?ACCENT:DIVIDER);
@@ -3627,11 +3759,12 @@ bool CompactFits()
         HDC dc=GetDC(window);auto old=SelectObject(dc,homeCompact?brandFont:titleFont);
         SIZE label{};const auto text=T(L"Trang chủ",L"Home");
         GetTextExtentPoint32W(dc,text,lstrlenW(text),&label);SelectObject(dc,old);ReleaseDC(window,dc);
-        if(label.cx>S(contentRight-contentLeft-100))return false;
+        if(label.cx>S(contentRight-contentLeft-132))return false;
     }
     std::vector<RECT> controls;
     std::vector<HWND> children=buttons;
     if(page==Page::Home)children.push_back(homeVersion);
+    if(page==Page::Presentation)for(HWND child:{sourceMonitor,destinationMonitor,projectionPreview})children.push_back(child);
     if(page==Page::Browser){children.push_back(webAddress);if(browser.Enabled()&&tabsVisible)children.push_back(browserTabBar.Window());}
     if(page==Page::Settings)for(HWND control:{sizeInput,opacityInput,iconSizeInput,sourceMonitor,destinationMonitor,settingsScroll})children.push_back(control);
     for (HWND child : children)
@@ -3921,6 +4054,7 @@ void QaTick()
         const int savedIcon=preferences.iconSize;preferences.iconSize=24;SetInterfaceIconSize(24);Layout();Capture(L"home-minimum-icons.bmp");
         preferences.iconSize=savedIcon;SetInterfaceIconSize(savedIcon);
         SetWindowPos(window,nullptr,0,0,S(800),S(680),SWP_NOMOVE|SWP_NOZORDER|SWP_NOACTIVATE);Layout();Capture(L"home-reference.bmp");
+        english=true;Layout();Capture(L"home-reference-en.bmp");english=false;Layout();
         SendMessageW(window,WM_COMMAND,THEME_TOGGLE,0);Capture(L"home-light.bmp");
         SetWindowPos(window,nullptr,0,0,S(430),S(320),SWP_NOMOVE|SWP_NOZORDER|SWP_NOACTIVATE);Layout();Capture(L"home-light-minimum.bmp");
         SendMessageW(window,WM_COMMAND,THEME_TOGGLE,0);
@@ -4088,14 +4222,15 @@ void QaTick()
                 SendMessageW(window,WM_COMMAND,THEME_TOGGLE,0);meetingNotebook.segments.clear();notebookSelection=-1;SelectMeeting(-1);notebookDirty=false;
             }
             page=Page::Presentation;Layout();Capture(L"presentation.bmp");
-            english=true;Layout();Capture(L"presentation-en.bmp");
-            english=false;
+            SendMessageW(window,WM_COMMAND,LANGUAGE,0);Capture(L"presentation-en.bmp");
+            SendMessageW(window,WM_COMMAND,LANGUAGE,0);
             if(qaVisual){
                 OpenSharePicker(0);Capture(L"share-sources.bmp");CloseSharePicker(false);
                 OpenQuick();Capture(L"quick-switch.bmp");OpenQuick(true);Capture(L"presentation-sets.bmp");
                 page=Page::Presentation;Layout();
                 SetWindowPos(window,nullptr,0,0,S(430),S(320),SWP_NOMOVE|SWP_NOZORDER|SWP_NOACTIVATE);Layout();Capture(L"presentation-minimum.bmp");
-                english=true;Layout();Capture(L"presentation-minimum-en.bmp");english=false;
+                SendMessageW(window,WM_COMMAND,LANGUAGE,0);Capture(L"presentation-minimum-en.bmp");
+                SendMessageW(window,WM_COMMAND,LANGUAGE,0);
                 SendMessageW(window,WM_COMMAND,THEME_TOGGLE,0);Capture(L"presentation-minimum-light.bmp");
                 SetWindowPos(window,nullptr,0,0,S(840),S(560),SWP_NOMOVE|SWP_NOZORDER|SWP_NOACTIVATE);Layout();Capture(L"presentation-light.bmp");
                 OpenQuick();Capture(L"quick-switch-light.bmp");OpenQuick(true);Capture(L"presentation-sets-light.bmp");
@@ -4331,7 +4466,7 @@ LRESULT CALLBACK Proc(HWND h, UINT message, WPARAM wp, LPARAM lp)
             {HOME_SETTINGS, L"Cài đặt"}, {VIEW_FILE, L"Xem file"},
             {OPEN_FOLDER,L"Mở dự án"},{OVERFLOW,L"Thêm"},{FIND,L"Tìm"},{FIND_PREV,L"Trước"},
             {FIND_NEXT,L"Sau"},{FIND_CLOSE,L"Đóng"},{PDF_PREV,L"Trang trước"},{PDF_NEXT,L"Trang sau"},{PDF_PAGE,L""},
-            {HOME_PREVIEW,L"Mở xem trước"},{NAV_PRESENTATION,L"Xem trước"},{VERIFY_PRIVACY,L"Kiểm tra WGC"},{MIRROR_START,L"Bắt đầu"},
+            {HOME_PREVIEW,L"Trình chiếu"},{NAV_PRESENTATION,L"Trình chiếu"},{VERIFY_PRIVACY,L"Kiểm tra WGC"},{MIRROR_START,L"Bắt đầu"},
             {MIRROR_STOP,L"Dừng"},{POINTER,L"Con trỏ"},{RELOAD_FILE,L"Tải lại"},{KEEP_FILE,L"Giữ bản đang xem"},
             {INCLUDE_IGNORED,L"Hiện thư mục đang bỏ qua"},{NAV_BROWSER,L"Trình duyệt"},{BROWSER_TOGGLE,L"Bật trình duyệt"},
             {WEB_BACK,L"Quay lại"},{WEB_FORWARD,L"Tiến tới"},{WEB_RELOAD,L"Tải lại"},{WEB_AUDIO,L"Âm thanh web"},{WEB_GO,L"Mở"},{WEB_MENU,L"Menu trình duyệt"},
@@ -4353,7 +4488,7 @@ LRESULT CALLBACK Proc(HWND h, UINT message, WPARAM wp, LPARAM lp)
             {NAV_MEETING,L"Cuộc họp"},{MEETING_SAVE,L"Lưu đoạn"},{MEETING_DECISION,L"Quyết định"},{MEETING_ACTION,L"Việc cần làm"},{MEETING_EXPORT,L"Xuất"},
             {MEETING_CHECK,L"Kiểm tra"},{SPEECH_SETUP,L"Cài Whisper"},{SPEECH_MODEL,L"Small"},{MEETING_ADD,L"Thêm đoạn"},{MEETING_DELETE,L"Xóa đoạn"},{MEETING_CANCEL,L"Dừng xử lý"},{MEETING_FILTER,L"Tất cả"},{MEETING_VIEW_LIST,L"Các đoạn"},{MEETING_VIEW_EDIT,L"Nội dung"},{MEETING_VIEW_META,L"Người / giờ"},{PDF_TOOLS,L"PDF"},{PDF_GOTO,L"Đến"},{CUE_PREV,L"Phần trước"},{CUE_NEXT,L"Phần sau"},{CUE_LINK,L"Gắn trang"},{CUE_SYNC,L"Đồng bộ"},{CUE_SMALLER,L"A-"},{CUE_LARGER,L"A+"},{QUICK_SWITCH,L"Chuyển nhanh"},{QUICK_OPEN,L"Mở"},{QUICK_BACK,L"Quay lại"},{SET_LIBRARY,L"Bộ thuyết trình"},{SET_SAVE,L"Lưu bộ"},{SET_DELETE,L"Xóa bộ"},
             {REFRESH_DISPLAYS,L"Làm mới"},{PREVIEW_TOGGLE,L"Xem trước"},{PROJECTION_HELP,L"Hướng xử lý"},{THEME_SELECT,L"Chủ đề màu"},{REMEMBER_SIZE,L"Nhớ kích thước cửa sổ"},{ALLOW_EDIT,L"Cho phép sửa file"},{SAVE_FILE,L"Lưu file"},
-            {SHARE_DISPLAY,L"Màn hình"},{SHARE_WINDOW,L"Ứng dụng"},{SHARE_TAB,L"Tab web"},
+            {SHARE_DISPLAY,L"Màn hình"},{SHARE_WINDOW,L"Cửa sổ"},{SHARE_TAB,L"Tab nội bộ"},
             {SHARE_CONFIRM,L"Chia sẻ"},{SHARE_CANCEL,L"Hủy"},{SHARE_REFRESH,L"Làm mới"},
             {RECENT_CLEAR,L"Xóa lịch sử"},{RECENT_NEXT,L"Sau"},{RECENT_PREV,L"Trước"},{TRANSCRIPTION_LANGUAGE,L"Ngôn ngữ chép lời"},
             {SCRIPT_TAB_LABELS,L"Nhãn tab Lời nhắc"},{BROWSER_TAB_LABELS,L"Nhãn tab browser"},
@@ -4429,7 +4564,8 @@ LRESULT CALLBACK Proc(HWND h, UINT message, WPARAM wp, LPARAM lp)
         cueReader=CreateWindowExW(0,MSFTEDIT_CLASS,L"",WS_CHILD|WS_VSCROLL|WS_TABSTOP|ES_MULTILINE|ES_AUTOVSCROLL|ES_READONLY,0,0,0,0,h,(HMENU)CUE_READER,instance,nullptr);
         SendMessageW(cueReader,EM_EXLIMITTEXT,0,500000);for(HWND child:{pdfPages,pdfGoto,cueList})SetWindowTheme(child,theme.dark?L"DarkMode_Explorer":L"Explorer",nullptr);
 
-        shareList=CreateWindowExW(0,L"LISTBOX",L"",WS_CHILD|WS_TABSTOP|WS_BORDER|WS_VSCROLL|LBS_NOTIFY|LBS_NOINTEGRALHEIGHT,0,0,0,0,h,(HMENU)SHARE_LIST,instance,nullptr);
+        shareList=CreateWindowExW(0,L"LISTBOX",L"",WS_CHILD|WS_TABSTOP|WS_VSCROLL|LBS_NOTIFY|LBS_NOINTEGRALHEIGHT|LBS_OWNERDRAWFIXED|LBS_HASSTRINGS,0,0,0,0,h,(HMENU)SHARE_LIST,instance,nullptr);
+        SetWindowTheme(shareList,theme.dark?L"DarkMode_Explorer":L"Explorer",nullptr);
         buttons.push_back(CreateWindowW(L"STATIC",L"",WS_CHILD|SS_LEFT,0,0,0,0,h,(HMENU)SHARE_HINT,instance,nullptr));
         quickList=CreateWindowExW(0,L"LISTBOX",L"",WS_CHILD|WS_TABSTOP|WS_VSCROLL|LBS_NOTIFY|LBS_NOINTEGRALHEIGHT|LBS_OWNERDRAWFIXED|LBS_HASSTRINGS,0,0,0,0,h,(HMENU)QUICK_LIST,instance,nullptr);
         setName=CreateWindowExW(0,L"EDIT",L"",WS_CHILD|WS_TABSTOP|ES_AUTOHSCROLL,0,0,0,0,h,(HMENU)SET_NAME,instance,nullptr);
@@ -4697,9 +4833,30 @@ LRESULT CALLBACK Proc(HWND h, UINT message, WPARAM wp, LPARAM lp)
         if(measure->CtlID==CUE_LIST){measure->itemHeight=S(26);return TRUE;}
         if(measure->CtlID==PDF_PAGES){measure->itemHeight=S(142);return TRUE;}
         if(measure->CtlID==QUICK_LIST){measure->itemHeight=S(48);return TRUE;}
+        if(measure->CtlID==SHARE_LIST){measure->itemHeight=S(38);return TRUE;}
         break;
     }
     case WM_DRAWITEM:
+        if(((DRAWITEMSTRUCT*)lp)->CtlID==SHARE_LIST){
+            auto* d=reinterpret_cast<DRAWITEMSTRUCT*>(lp);
+            FillRect(d->hDC,&d->rcItem,cardBrush);
+            if(d->itemID>=shareSources.size()||!CanChooseSource()||(sourceCategory==SHARE_TAB&&Blocked()))return TRUE;
+            const bool selected=(d->itemState&ODS_SELECTED)!=0;
+            RECT row=d->rcItem;InflateRect(&row,-S(3),-S(2));
+            if(selected)FillRoundRect(d->hDC,row,ACCENT_DARK,S(7));
+            const auto length=SendMessageW(d->hwndItem,LB_GETTEXTLEN,d->itemID,0);
+            if(length>0&&length<1024){
+                std::wstring title(static_cast<size_t>(length)+1,L'\0');
+                SendMessageW(d->hwndItem,LB_GETTEXT,d->itemID,reinterpret_cast<LPARAM>(title.data()));title.resize(static_cast<size_t>(length));
+                DrawCodicon(d->hDC,sourceCategory==SHARE_DISPLAY?0xea7a:sourceCategory==SHARE_WINDOW?0xeb7f:0xeaae,
+                    {row.left+S(8),row.top,row.left+S(30),row.bottom},selected?TEXT:MUTED,S(17));
+                RECT textBounds=row;textBounds.left+=S(38);textBounds.right-=S(34);
+                DrawTextAt(d->hDC,title,textBounds,TEXT,uiFont,DT_LEFT|DT_VCENTER|DT_SINGLELINE|DT_END_ELLIPSIS|DT_NOPREFIX);
+                if(selected)DrawCodicon(d->hDC,0xeab2,{row.right-S(30),row.top,row.right-S(8),row.bottom},TEXT,S(16));
+            }
+            if(d->itemState&ODS_FOCUS)DrawFocusRect(d->hDC,&row);
+            return TRUE;
+        }
         if(((DRAWITEMSTRUCT*)lp)->CtlID==CUE_LIST){
             auto* d=reinterpret_cast<DRAWITEMSTRUCT*>(lp);HBRUSH brush=CreateSolidBrush((d->itemState&ODS_SELECTED)?ACCENT_DARK:CARD);FillRect(d->hDC,&d->rcItem,brush);DeleteObject(brush);
             if(!Blocked()&&d->itemID<scriptSections.size()){RECT label=d->rcItem;label.left+=S(8);label.right-=S(8);const auto& title=scriptSections[d->itemID].title;

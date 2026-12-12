@@ -48,6 +48,7 @@ fn decode_utf16(input: &[u16], output: &mut [u8]) -> Option<usize> {
 /// The output must not overlap the input. Neither buffer may be accessed by
 /// another thread while this function reads or writes it.
 #[no_mangle]
+// SAFETY: The caller keeps the UTF-16 input and separate initialized output live for this synchronous call.
 pub unsafe extern "C" fn quietshare_base64_decode_utf16(
     input: *const u16,
     length: usize,

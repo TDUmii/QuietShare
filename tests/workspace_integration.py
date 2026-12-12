@@ -67,15 +67,14 @@ def main():
             time.sleep(0.1)
             file_card=api.rect(USER32.GetDlgItem(window,126),window)
             project_card=api.rect(USER32.GetDlgItem(window,131),window)
-            clear=api.rect(USER32.GetDlgItem(window,252),window)
-            previous=api.rect(USER32.GetDlgItem(window,254),window)
-            next_page=api.rect(USER32.GetDlgItem(window,253),window)
-            check(f'Home open actions stay compact on one row at {width}x{height}',
-                  0<file_card[3]-file_card[1]<=round(40*scale) and 0<project_card[3]-project_card[1]<=round(40*scale)
-                  and file_card[1]==project_card[1] and file_card[3]==project_card[3])
+            preview=api.rect(USER32.GetDlgItem(window,380),window)
+            expected_height=round((34 if height<500 else 44)*scale)
+            check(f'Home open actions share one row at {width}x{height}',
+                  all(r[3]-r[1]==expected_height and r[1]==file_card[1] for r in (file_card,project_card,preview))
+                  and file_card[2]<project_card[0] and project_card[2]<preview[0])
             check(f'Home theme toggle is visible at {width}x{height}',api.visible(USER32.GetDlgItem(window,279)))
-            check(f'Home actions and recent actions do not overlap at {width}x{height}',file_card[2]<project_card[0]
-                  and file_card[3]<previous[1] and previous[2]<=next_page[0] and next_page[2]<=clear[0])
+            check(f'Empty history hides paging and clear actions at {width}x{height}',
+                  all(not api.visible(USER32.GetDlgItem(window,n)) for n in (252,253,254)))
         check('recent navigation uses accessible action names instead of angle brackets',api.native.control_text(USER32.GetDlgItem(window,254)) not in ('<','>')
               and api.native.control_text(USER32.GetDlgItem(window,253)) not in ('<','>'))
         first=root/'real-opened.py';first.write_bytes(b'value = 1\n')
@@ -252,14 +251,35 @@ def main():
         USER32.PostMessageW(window,0x007b,USER32.GetDlgItem(window,120),-1)
         quick_menu=api.wait_for(lambda:api.owned_popup(app.pid),3)
         check('many-file sidebar menu opens',bool(quick_menu))
+        # A pointer resting over this popup can otherwise change the initial row.
+        # Keep the physical pointer untouched and target only the owned popup.
+        send(quick_menu,0x200,0,(round(15*scale)<<16)|round(16*scale))
         for _ in range(8):USER32.PostMessageW(quick_menu,api.WM_KEYDOWN,0x28,0)
         USER32.PostMessageW(quick_menu,api.WM_KEYDOWN,0x0d,0)
         time.sleep(.2)
         quick_menu=api.wait_for(lambda:api.owned_popup(app.pid),3)
         check('sidebar menu pages remain available for files beyond the first eight',bool(quick_menu))
+        send(quick_menu,0x200,0,(round(15*scale)<<16)|round(16*scale))
         USER32.PostMessageW(quick_menu,api.WM_KEYDOWN,0x0d,0)
         check('sidebar next page selects the ninth file',api.wait_for(lambda:not api.owned_popup(app.pid),3)
               and send(window,api.QUERY,2)==last_file and api.native.control_text(USER32.GetDlgItem(window,110))=='sidebar file 8')
+        command(122)
+        for width,height in ((460,440),(800,680)):
+            USER32.SetWindowPos(window,None,0,0,round(width*scale),round(height*scale),0x16)
+            time.sleep(.1)
+            ids=(126,254,253,252,400)
+            file_card,previous,next_page,clear,first_row=[api.rect(USER32.GetDlgItem(window,n),window) for n in ids]
+            check(f'Populated recent actions do not overlap at {width}x{height}',
+                  all(api.visible(USER32.GetDlgItem(window,n)) for n in ids)
+                  and file_card[3]<previous[1] and previous[2]<=next_page[0] and next_page[2]<=clear[0]
+                  and max(previous[3],next_page[3],clear[3])<=first_row[1])
+            top_name=api.native.control_text(USER32.GetDlgItem(window,400))
+            command(253)
+            check(f'Next recent page changes files at {width}x{height}',
+                  api.native.control_text(USER32.GetDlgItem(window,400)) not in ('',top_name))
+            command(254)
+            check(f'Previous recent page restores files at {width}x{height}',
+                  api.native.control_text(USER32.GetDlgItem(window,400))==top_name)
         command(122);command(252)
         USER32.SetWindowPos(window,None,50,50,620,540,0x14)
         before=api.rect(window);close();check('clean exit after real edits',app.returncode==0)

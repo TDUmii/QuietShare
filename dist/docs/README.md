@@ -13,9 +13,9 @@ Both volumes cover installation, daily use, sharing workflows and every projecti
 
 Cả hai quyển đều hướng dẫn cài đặt, sử dụng hằng ngày, các cách chia sẻ và toàn bộ mã lỗi trình chiếu.
 
-The v0.26.3 manuals cover the 16 KiB decoder buffer for shared QuietShare tabs, external window sharing, fullscreen recovery and in-app updates. The illustrated guides retain the dated v0.25.0 screenshots.
+The v0.26.4 manuals show how to use the updated Home and Presentation controls. The illustrated guides show the v0.26.4 Windows interface.
 
-Hướng dẫn v0.26.3 giới thiệu bộ đệm giải mã 16 KiB cho tab chia sẻ trong QuietShare, cách chia sẻ cửa sổ ngoài, khôi phục khi toàn màn hình và cập nhật trong ứng dụng. Các hướng dẫn bằng ảnh giữ hình minh họa của bản v0.25.0.
+Hướng dẫn v0.26.4 giải thích cách dùng các nút trên Trang chủ và Trình chiếu sau khi thay đổi bố cục. Hướng dẫn bằng ảnh minh họa giao diện Windows của bản v0.26.4.
 
 | Guide | Hướng dẫn |
 |---|---|

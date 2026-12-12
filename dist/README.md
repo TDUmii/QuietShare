@@ -14,7 +14,7 @@ A Windows companion for scripts, documents and web browsing. Smart Mirror sends 
 
 ![QuietShare Home / Trang chủ QuietShare](docs/quietshare-home.png)
 
-**v0.26.3** - 16 KiB base64 scratch for tabs / Bộ đệm tạm base64 16 KiB cho tab.
+**v0.26.4** - Clearer Home and Presentation controls / Trang chủ và Trình chiếu dễ dùng hơn.
 
 ## 🚀 Get started / Bắt đầu
 
@@ -28,7 +28,7 @@ A Windows companion for scripts, documents and web browsing. Smart Mirror sends 
 
 3. Set Windows to **Extend**. Open **Presentation > Choose source**, select a screen, window or QuietShare web tab and a target display, then select **Share**. Check the outgoing preview and the audience display.
 
-   Đặt Windows ở **Extend**. Vào **Trình chiếu > Chọn nguồn**, chọn màn hình, ứng dụng hoặc tab web QuietShare và màn đích, rồi bấm **Chia sẻ**. Kiểm tra khung xem trước và màn của người xem.
+   Đặt Windows ở **Extend**. Vào **Trình chiếu > Chọn nguồn**, chọn màn hình, cửa sổ hoặc tab nội bộ và màn đích, rồi bấm **Chia sẻ**. Kiểm tra khung xem trước và màn của người xem.
 
 ## 🎨 What you can do / Chức năng chính
 

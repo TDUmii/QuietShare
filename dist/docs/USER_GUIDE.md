@@ -175,9 +175,9 @@ Muốn giải phóng thêm RAM, chọn **Trình duyệt > menu thêm > Cho tab n
 
 ## Fullscreen window sharing / Chia sẻ cửa sổ toàn màn hình
 
-Select **Presentation > Choose source > Window** for Edge or another external application. The selected window's active content is shared. **Web tab** pins only a QuietShare browser tab. v0.26.0 recovers brief fullscreen capture interruptions on the same window with a possible short pause or blank frame, without switching to whole-screen capture. Minimize, close, a replacement window or a failed protection check can still stop output. If Canva opens another presentation window, use **Change source** and confirm it. Recheck the preview and the actual audience display.
+Select **Presentation > Choose source > Window** for Edge or another external application. The selected window's active content is shared. **Built-in tab** pins only a QuietShare browser tab. v0.26.0 recovers brief fullscreen capture interruptions on the same window with a possible short pause or blank frame, without switching to whole-screen capture. Minimize, close, a replacement window or a failed protection check can still stop output. If Canva opens another presentation window, use **Change source** and confirm it. Recheck the preview and the actual audience display.
 
-Chọn **Trình chiếu > Chọn nguồn > Ứng dụng** với Edge hoặc ứng dụng bên ngoài. Luồng chia sẻ lấy nội dung đang hiện trong cửa sổ đã chọn. **Tab web** chỉ ghim tab trình duyệt QuietShare. v0.26.0 phục hồi gián đoạn capture ngắn khi toàn màn hình trên cùng cửa sổ, có thể tạm đứng hoặc trống hình và không chuyển sang thu toàn màn hình. Thu nhỏ, đóng, thay cửa sổ hoặc lỗi bảo vệ vẫn có thể dừng đầu ra. Nếu Canva mở cửa sổ trình chiếu khác, dùng **Đổi nguồn** và xác nhận cửa sổ mới. Kiểm tra lại xem trước và màn người xem.
+Chọn **Trình chiếu > Chọn nguồn > Cửa sổ** với Edge hoặc ứng dụng bên ngoài. Luồng chia sẻ lấy nội dung đang hiện trong cửa sổ đã chọn. **Tab nội bộ** chỉ ghim tab trình duyệt QuietShare. v0.26.0 phục hồi gián đoạn capture ngắn khi toàn màn hình trên cùng cửa sổ, có thể tạm đứng hoặc trống hình và không chuyển sang thu toàn màn hình. Thu nhỏ, đóng, thay cửa sổ hoặc lỗi bảo vệ vẫn có thể dừng đầu ra. Nếu Canva mở cửa sổ trình chiếu khác, dùng **Đổi nguồn** và xác nhận cửa sổ mới. Kiểm tra lại xem trước và màn người xem.
 
 v0.26.2 wakes external-window processing when Windows has a new frame and paces output to the selected 15/30/60 FPS cap. Static slides need less capture polling. A 250 ms watchdog checks safety and retrieves pending frames, including recovery after fullscreen resizing when content becomes static. Privacy and source-identity checks remain fresh before each presentation. Polling is retained if event or deadline setup fails. Actual FPS still depends on the source, GPU and display.
 
@@ -283,9 +283,9 @@ Nếu nút của ứng dụng vẫn bấm được nhưng trang đứng, dùng *
 
 ## Preview and file selection / Xem trước và chọn tệp
 
-Home has **Open preview**, and the sidebar has a Preview eye icon. The panel shows real outgoing frames once projection starts. Turning preview off releases its live GPU renderer and retains a static off placeholder.
+Select **Presentation** on Home or the eye icon in the sidebar. The panel shows real outgoing frames once projection starts. Turning preview off releases its live GPU renderer and retains a static off placeholder.
 
-Home có **Mở xem trước**, thanh bên có biểu tượng mắt Xem trước. Bảng hiện khung thực đã gửi khi bắt đầu chiếu. Tắt xem trước giải phóng bộ dựng GPU trực tiếp và giữ khung báo đang tắt.
+Chọn **Trình chiếu** trên Trang chủ hoặc biểu tượng con mắt ở thanh bên. Bảng hiện khung thực đã gửi khi bắt đầu chiếu. Tắt xem trước giải phóng bộ dựng GPU trực tiếp và giữ khung báo đang tắt.
 
 The protected picker filters names in the current folder, sorts by name/type/modified date/size, reverses direction through headings or Sort, and offers Details/Compact list. Sorting preserves selected files. Wheel input works without focusing the list.
 

@@ -15,10 +15,10 @@ OUTPUT.mkdir(parents=True, exist_ok=True)
 VERSION = re.search(r'^#define QUIETSHARE_VERSION_TEXT "([^"]+)"',
                     (ROOT / "src" / "Version.h").read_text(encoding="utf-8-sig"), re.M).group(1)
 
-# Coordinates are relative to the unscaled v0.21 real UI captures.
+# Coordinates refer to the native 96 DPI QA captures.
 CAPTURES = {
     "01-home.png": ("home.bmp", [
-        (89, 113, 217, 152), (227, 113, 371, 152), (7, 504, 43, 534)
+        (200, 94, 395, 141), (402, 94, 597, 141), (9, 499, 162, 542)
     ]),
     "02-files.png": ("code-file.bmp", [
         (7, 81, 43, 116), (57, 31, 190, 60), (676, 31, 712, 60)
@@ -33,10 +33,10 @@ CAPTURES = {
         (58, 80, 216, 114), (610, 188, 791, 222), (662, 268, 791, 302)
     ]),
     "06-browser.png": ("browser-off.bmp", [
-        (7, 118, 43, 154), (58, 79, 222, 108), (7, 504, 43, 534)
+        (6, 118, 44, 156), (57, 78, 223, 109), (6, 510, 44, 545)
     ]),
     "07-projection.png": ("presentation.bmp", [
-        (108, 79, 816, 144), (149, 147, 353, 176), (278, 273, 596, 453)
+        (195, 89, 802, 127), (560, 136, 716, 174), (195, 217, 803, 418)
     ]),
     "08-recording.png": ("meeting.bmp", [
         (58, 80, 212, 108), (219, 80, 337, 108), (317, 166, 818, 531)
@@ -63,10 +63,14 @@ for name, (original, targets) in CAPTURES.items():
         x = min(max(left + 9, 22), im.width - 23)
         y = top - 14 if top >= 27 else top + 12
         y = max(20, min(im.height - 20, y))
+        if name == "01-home.png" and index == 1:
+            x = 338
         if name == "07-projection.png" and index == 1:
-            x, y = 300, 61
+            x, y = 360, 74
         if name == "07-projection.png" and index == 2:
-            x, y = 146, 147
+            x, y = 542, 154
+        if name == "07-projection.png" and index == 3:
+            x, y = 209, 236
         draw.ellipse((x - 17, y - 17, x + 17, y + 17),
                      fill=(228, 24, 34), outline=(255, 255, 255), width=2)
         box = draw.textbbox((0, 0), str(index), font=FONT)

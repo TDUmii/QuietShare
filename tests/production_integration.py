@@ -236,7 +236,7 @@ def main() -> int:
         check("productionWindowOwned", bool(window) and native.window_pid(window) == app.pid)
         check("productionControlsInitialized", bool(wait_for(lambda: USER32.GetDlgItem(window,110),8)))
         version_label=wait_for(lambda:USER32.GetDlgItem(window,192),8)
-        check("homeVersionLabelExistsBeforePrivacyGate",bool(version_label) and native.control_text(version_label)=="v0.26.3")
+        check("homeVersionLabelExistsBeforePrivacyGate",bool(version_label) and native.control_text(version_label)=="v0.26.4")
         update_button=USER32.GetDlgItem(window,390)
         check("updateActionAvailableBeforePrivacyGate",bool(update_button) and visible(update_button) and bool(native.control_text(update_button)))
         send(window,WM_COMMAND,390)
@@ -244,7 +244,7 @@ def main() -> int:
         check("actualProductionPrivacyPreflight", bool(wait_for(lambda: send(window, GATE, timeout=6000), 20)),
               "Real production WGC gate; no QA bypass")
         USER32.ShowWindow(window, 4)
-        check("homeVersionAvailableInNativeControl",native.control_text(version_label)=="v0.26.3" and query(39)==2603)
+        check("homeVersionAvailableInNativeControl",native.control_text(version_label)=="v0.26.4" and query(39)==2604)
         affinity = wintypes.DWORD()
         check("productionAffinityReadback", USER32.GetWindowDisplayAffinity(window, ctypes.byref(affinity)) and affinity.value == 0x11)
         all_children = children(window, app.pid)
@@ -269,10 +269,18 @@ def main() -> int:
         for page_id,label in ((122,"home"),(123,"settings"),(139,"presentation"),(154,"browser"),(120,"content")):
             command(page_id)
             pin_bounds = rect(pin,window)
-            check("upperPinAvailable:"+label,visible(pin) and pin_bounds[1]>=0 and pin_bounds[3]<=40*pin_scale)
+            # The Home title and its four buttons are vertically centered above the action row.
+            if label=="home":
+                actions_top=rect(USER32.GetDlgItem(window,126),window)[1]
+                check("upperPinAvailable:"+label,visible(pin) and 0<=pin_bounds[1]<=round(16*pin_scale)
+                      and pin_bounds[3]<=min(round(44*pin_scale),actions_top)
+                      and pin_bounds[3]-pin_bounds[1]==round(28*pin_scale))
+            else:
+                check("upperPinAvailable:"+label,visible(pin) and pin_bounds[1]>=0 and pin_bounds[3]<=40*pin_scale)
         was_pinned = bool(USER32.GetWindowLongW(window,-20)&8)
         command(188)
-        check("upperPinChangesNativeTopmost",bool(USER32.GetWindowLongW(window,-20)&8)!=was_pinned)
+        check("upperPinChangesNativeTopmost",bool(wait_for(
+            lambda:bool(USER32.GetWindowLongW(window,-20)&8)!=was_pinned,3)))
         command(123)
         command(200)
         check("upperPinMatchesSettings",(native.control_text(USER32.GetDlgItem(window,106)).endswith("Bật"))==bool(USER32.GetWindowLongW(window,-20)&8))
@@ -755,9 +763,11 @@ def main() -> int:
         check("shippingToolsPopupProtected", bool(USER32.GetWindowDisplayAffinity(popup, ctypes.byref(popup_affinity)))
               and popup_affinity.value == 0x11)
         time.sleep(0.4)
-        check("shippingToolsPopupKeepsRealWgcGate", query(1) == 1)
-        send(popup, WM_KEYDOWN, 0x1B)
-        check("shippingToolsPopupEscapeKeepsGate", not owned_popup(app.pid) and query(1) == 1)
+        check("shippingToolsPopupKeepsRealWgcGate", query(1) == 1 and owned_popup(app.pid)==popup and visible(popup))
+        # Escape destroys its own receiver. Queue the key through the popup loop
+        # and wait for actual destruction before querying the owner again.
+        check("shippingToolsPopupEscapeKeepsGate",bool(USER32.PostMessageW(popup,WM_KEYDOWN,0x1B,0))
+              and bool(wait_for(lambda:not USER32.IsWindow(popup) and not owned_popup(app.pid),3)) and query(1)==1)
         for command_id in (181,182,183,184):command(command_id)
         command(123)
         command(203)

@@ -1,8 +1,8 @@
 # QuietShare - Hướng dẫn bằng hình ảnh (Tiếng Việt)
 
-Ứng dụng hiện tại: QuietShare 0.26.3. Các ảnh bên dưới giữ nguyên ấn bản lịch sử 0.25.0. Xem nhịp chia sẻ cửa sổ ngoài, cập nhật trong ứng dụng, phục hồi toàn màn hình và bộ giải mã Rust cho tab nội bộ trong [hướng dẫn hiện tại](USER_GUIDE.md).
+Xem thêm cách chia sẻ cửa sổ Edge, khôi phục khi chuyển toàn màn hình và cập nhật phần mềm trong [hướng dẫn sử dụng](USER_GUIDE.md).
 
-> **Phiên bản ảnh:** QuietShare 0.25.0, chụp từ bài kiểm thử UI ngày 22/11/2026. Các **khung đỏ đánh số** được thêm vào sau khi chụp để chỉ vị trí nhấn. Tùy kích thước cửa sổ, ngôn ngữ và phiên bản, vị trí nút có thể thay đổi. Các ảnh không phải giao diện giả lập.
+> Các ảnh chụp QuietShare 0.26.4 trên Windows ngày 12/12/2026 dùng dữ liệu kiểm thử. Khung đỏ đánh số chỉ vị trí cần nhấn. Bố cục thay đổi theo kích thước cửa sổ và ngôn ngữ.
 
 **Bắt đầu nhanh:** [Cài đặt](#1-tải-và-cài-đặt) · [Mở file](#2-trang-chủ-và-mở-dữ-liệu) · [Lời nhắc](#4-soạn-lời-nhắc-và-cuộn-tự-động) · [PDF](#5-đọc-pdf-và-tìm-kiếm) · [Trình chiếu](#8-trình-chiếu-smart-mirror-an-toàn) · [Ghi âm](#9-ghi-âm-và-chép-lời-cuộc-họp)
 
@@ -13,14 +13,14 @@
 1. Vào [GitHub Releases](https://github.com/TDUmii/QuietShare/releases/latest), chọn bản phát hành phù hợp với Windows x64.
 2. Với **bộ cài**, tải tệp `QuietShare-Setup.exe`, mở tệp và làm theo hướng dẫn. Ứng dụng cài cho người dùng hiện tại, không yêu cầu tài khoản quản trị theo thiết kế.
 3. Với **portable**, tải ZIP tương ứng rồi **giải nén toàn bộ** vào một thư mục. Không chạy riêng `QuietShare.exe` từ trong ZIP, vì cần các thư viện nằm cùng thư mục.
-4. Khởi động QuietShare và xem **Trang chủ**. Chỉ lấy tệp từ Releases của repository chính thức. không cài bản được gửi lại từ nguồn không rõ.
-5. Khi nâng cấp, đóng ứng dụng trước, sau đó chạy bộ cài mới hoặc thay toàn bộ thư mục portable. Nếu sử dụng dữ liệu quan trọng, nên có bản sao lưu trước khi nâng cấp.
+4. Khởi động QuietShare và xem **Trang chủ**. Chỉ lấy tệp từ Releases của repository chính thức. Không cài bản được gửi lại từ nguồn không rõ.
+5. Từ bản 0.26.0, chọn **Kiểm tra cập nhật** ở cuối Trang chủ. Chọn **Cập nhật** để tải, rồi **Cài bản cập nhật** để hoàn tất.
 
 **Yêu cầu:** Windows 10 từ bản 2004 (build 19041) hoặc Windows 11, x64. Trình duyệt nhúng cần WebView2 Runtime. Smart Mirror cần hai màn hình riêng ở chế độ Extend (không dùng Duplicate).
 
 ## 2. Trang chủ và mở dữ liệu
 
-Trang chủ có các thao tác gọn phía trên danh sách gần đây toàn chiều rộng và khu vực bảo vệ riêng. **Mở file** là nút chính, **Mở dự án** dùng nút viền. Dùng nút chuyển sáng/tối trên Trang chủ để đổi nhanh giữa Đơn sắc tối và Đơn sắc sáng.
+Chọn **Mở file**, **Mở dự án** hoặc **Trình chiếu** ở đầu Trang chủ. Nút sáng/tối nằm ở góc trên bên phải. Khi cửa sổ hẹp, di chuột lên biểu tượng ở thanh bên để xem tên nút.
 
 ![Ảnh 01 - Trang chủ, nút Mở file, Mở dự án và Cài đặt](images/visual/01-home.png)
 
@@ -91,8 +91,8 @@ Trang chủ có các thao tác gọn phía trên danh sách gần đây toàn ch
 **Chuẩn bị:** kết nối hai màn hình khác nhau. Nhấn `Win+P`, chọn **Extend / Mở rộng**. Đặt toàn bộ QuietShare trong màn nguồn đã chọn.
 
 1. **Khung đỏ 1 - Nguồn và đích:** chọn hai màn khác nhau. Bấm **Làm mới** sau khi cắm lại HDMI hoặc đổi chế độ màn hình.
-2. **Khung đỏ 2 - Chọn nguồn:** mở **Chọn nguồn**, chọn **Màn hình**, **Ứng dụng** hoặc **Tab web**, rồi xác nhận nguồn và đích bằng **Chia sẻ**. Bấm **Đổi nguồn** khi đang chiếu. Nếu có lỗi, bảng hiển thị mã và nút **Hướng xử lý**.
-3. **Khung đỏ 3 - Xem trước luồng đang gửi:** vùng này hiển thị các hình QuietShare đã gửi thành công, tối đa 10 FPS. Ảnh QA chưa có hình vì máy kiểm thử chỉ có một màn. **Ẩn xem trước** dừng bộ dựng hình, giữ khung tĩnh báo đang tắt. Mở bảng này từ Home > Mở xem trước hoặc biểu tượng mắt ở thanh bên.
+2. **Khung đỏ 2 - Chọn nguồn:** mở **Chọn nguồn**, chọn **Màn hình**, **Cửa sổ** hoặc **Tab nội bộ**, rồi xác nhận nguồn và đích bằng **Chia sẻ**. Bấm **Đổi nguồn** khi đang chiếu. Nếu có lỗi, bảng hiển thị mã và nút **Hướng xử lý**.
+3. **Khung đỏ 3 - Xem trước luồng đang gửi:** vùng này hiển thị các hình QuietShare đã gửi thành công, tối đa 10 FPS. Ảnh QA chưa có hình vì máy kiểm thử chỉ có một màn. **Ẩn xem trước** dừng bộ dựng hình, giữ khung tĩnh báo đang tắt. Mở bảng này từ Trang chủ > Trình chiếu hoặc biểu tượng mắt ở thanh bên.
 4. Quan sát máy chiếu, TV hoặc phía người nhận cuộc họp. Khung xem trước cục bộ và Windows nhận loại trừ capture không xác minh được hình ảnh thực tế bên ngoài.
 5. Bấm **Dừng** khi kết thúc. Sau thay đổi màn hình hay lỗi bảo vệ, khôi phục cấu hình, kiểm tra lại và chủ động bắt đầu.
 

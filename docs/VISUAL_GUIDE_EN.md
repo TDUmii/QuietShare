@@ -1,8 +1,8 @@
 # QuietShare - Illustrated step-by-step guide (English)
 
-Current app: QuietShare 0.26.3. The screenshots below remain the historical 0.25.0 edition. For external-window frame pacing, in-app updates, fullscreen recovery and the internal-tab Rust decoder, read the [current user guide](USER_GUIDE.md).
+See the [user guide](USER_GUIDE.md) for external Edge windows, fullscreen transitions and in-app updates.
 
-> **Screenshot version:** QuietShare 0.25.0, real local UI test captures dated November 22, 2026. **Numbered red outlines** were added to point out controls. Locations may change with display scale, window size, language or release. The screenshots are not synthetic mockups.
+> These Windows screenshots of QuietShare 0.26.4 were captured with test data on December 12, 2026. Numbered red outlines point to controls. Layout varies with window size and language.
 
 **Jump to:** [Install](#1-download-and-install) · [Home and files](#2-home-and-opening-content) · [Script](#4-write-a-script-and-auto-scroll) · [PDF](#5-view-and-search-pdfs) · [Mirror](#8-safe-smart-mirror-projection) · [Recording](#9-record-and-transcribe-meetings)
 
@@ -14,13 +14,13 @@ QuietShare is a **private presenter panel** for scripts, local documents and opt
 2. For installation, download `QuietShare-Setup.exe`, launch it and follow the installer. Per-user installation is designed to work without administrator rights.
 3. For portable use, download the ZIP and **extract all its files** together. Do not run only `QuietShare.exe` from inside the ZIP: bundled DLLs must remain alongside it.
 4. Open QuietShare and locate the Home screen. Avoid repackaged installers from unknown senders.
-5. Close the application before updating. back up important local material first.
+5. On version 0.26.0 or later, select **Check for updates** at the bottom of Home, then **Update** to download and **Install update** to finish.
 
 **Requirements:** Windows 10 2004 (build 19041) or newer, or Windows 11, x64. Embedded browsing needs WebView2 Runtime. Smart Mirror requires **two distinct Extend displays**, not Duplicate.
 
 ## 2. Home and opening content
 
-Home has compact actions above a full-width recent list and a separate protection section. **Open file** is the primary button and **Open project** uses an outline. Use the Home light/dark switch to move quickly between Monochrome dark and Monochrome light.
+Select **Open file**, **Open project** or **Presentation** at the top of Home. The light/dark switch is at the top right. In a narrow window, hover over a sidebar icon to see its name.
 
 ![Figure 01 - Home, Open file, Open project and Settings](images/visual/01-home.png)
 
@@ -89,8 +89,8 @@ Home has compact actions above a full-width recent list and a separate protectio
 **Preflight:** connect two different displays. Press `Win+P` and choose **Extend**. Keep QuietShare fully on the selected source display.
 
 1. **Red 1 - Source and target:** select two different displays. Use **Refresh** after reconnecting HDMI or changing display mode.
-2. **Red 2 - Choose source:** open **Choose source**, select **Screen**, **Window** or **Web tab**, and confirm the source and target with **Share**. Use **Change source** during a session. Failed starts show a code and a **Recovery** action.
-3. **Red 3 - Outgoing preview:** this area shows frames successfully sent by QuietShare, up to 10 FPS. The QA screenshot has no outgoing frame because this host has one display. **Hide preview** stops its renderer and retains a static off placeholder. Open this panel through Home > Open preview or the sidebar eye icon.
+2. **Red 2 - Choose source:** open **Choose source**, select **Screen**, **Window** or **Built-in tab**, and confirm the source and target with **Share**. Use **Change source** during a session. Failed starts show a code and a **Recovery** action.
+3. **Red 3 - Outgoing preview:** this area shows frames successfully sent by QuietShare, up to 10 FPS. The QA screenshot has no outgoing frame because this host has one display. **Hide preview** stops its renderer and retains a static off placeholder. Open this panel through Home > Presentation or the sidebar eye icon.
 4. Inspect the actual projector, TV or meeting receiver. A local preview and Windows capture exclusion do not verify the physical audience output.
 5. Select **Stop** when finished. After a display or safety change, restore the setup, verify again and explicitly start output.
 

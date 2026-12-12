@@ -21,6 +21,13 @@ def main():
     def q(n):return send(h,a.QUERY,n)
     def resize(w,ht):
         scale=U.GetDpiForWindow(h)/96;U.SetWindowPos(h,None,0,0,round(w*scale),round(ht*scale),0x16);time.sleep(.15)
+    def check_rail(page,w,ht):
+        scale=U.GetDpiForWindow(h)/96
+        left,_,right,_=a.rect(ctl(122),h)
+        width=(right-left)/scale
+        check(f'{page} sidebar adapts at {w}x{ht}',a.visible(ctl(122)) and a.visible(ctl(139))
+              and (width>=140 if w==800 else 0<width<=48))
+        return right
     def names(listing):
         out=[]
         for i in range(send(listing,0x18B)):
@@ -40,6 +47,33 @@ def main():
         check('real WGC protection passes',a.wait_for(lambda:send(h,a.GATE,timeout=6000),20))
         cmd(122);check('Home exposes a named preview action',a.visible(ctl(380)) and bool(a.native.control_text(ctl(380))))
         check('preview has a persistent sidebar entry',a.visible(ctl(139)))
+        check('Home and Presentation expose matching Vietnamese names',
+              [a.native.control_text(ctl(n)) for n in (122,139,380)]==['Trang chủ','Trình chiếu','Trình chiếu'])
+        for w,ht in [(430,320),(800,680)]:
+            resize(w,ht)
+            rail_right=check_rail('Home',w,ht)
+            ids=(126,131,380,128,390)  # Open file, open project, presentation, details, update
+            client=a.wintypes.RECT()
+            bounds=[a.rect(ctl(n),h) for n in ids]
+            check(f'Home actions and protection details fit the client at {w}x{ht}',
+                  U.GetClientRect(h,ctypes.byref(client)) and all(a.visible(ctl(n)) for n in ids)
+                  and all(rail_right<=left<right<=client.right and 0<=top<bottom<=client.bottom
+                          for left,top,right,bottom in bounds))
+            actions=bounds[:3]
+            check(f'Home primary actions share one row at {w}x{ht}',
+                  len({(r[1],r[3]) for r in actions})==1 and actions[0][2]<=actions[1][0] and actions[1][2]<=actions[2][0])
+            check(f'Home details and updates clear the actions at {w}x{ht}',
+                  actions[0][3]<=bounds[3][1] and bounds[3][3]<=bounds[4][1])
+            cmd(380)
+            check(f'Presentation finishes opening at {w}x{ht}',a.wait_for(lambda:a.visible(ctl(289)) and a.visible(ctl(141)),5))
+            rail_right=check_rail('Presentation',w,ht)
+            refresh,verify,start=[a.rect(ctl(n),h) for n in (289,140,141)]
+            print('Presentation toolbar bounds',rail_right,refresh,verify,start,flush=True)
+            check(f'Presentation verification is on the toolbar outside the sidebar at {w}x{ht}',
+                  all(a.visible(ctl(n)) for n in (289,140,141)) and rail_right<=refresh[0]
+                  and refresh[2]<=verify[0]<verify[2]<=start[0] and refresh[1]==verify[1]==start[1])
+            cmd(122)
+            check(f'Home finishes opening at {w}x{ht}',a.wait_for(lambda:a.visible(ctl(126)) and a.visible(ctl(380)),5))
         cmd(380);check('Home preview action opens the projection board',a.visible(ctl(295)) and a.visible(ctl(290)))
         cmd(290);check('disabled preview keeps a findable placeholder without a frame',q(70)==0 and q(71)==0 and a.visible(ctl(295)))
         cmd(123)

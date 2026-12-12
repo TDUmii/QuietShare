@@ -2,7 +2,7 @@
 
 > **Có hướng dẫn bằng ảnh:** [Xem 8 ảnh chụp giao diện có đánh số và khoanh đỏ](VISUAL_GUIDE_VI.md).
 
-Ấn bản tiếng Việt - QuietShare v0.26.3
+Ấn bản tiếng Việt - QuietShare v0.26.4
 
 Đọc, chuẩn bị và thuyết trình với lời nhắc riêng trên Windows.
 
@@ -97,7 +97,7 @@ Gỡ ứng dụng không xóa lời nhắc đã lưu hoặc toàn bộ dữ li�
 
 Home giúp mở nhanh file và thư mục dự án bạn thực sự đã dùng. Ứng dụng không chèn các file minh họa vào lịch sử gần đây.
 
-Tiêu đề **Trang chủ** gọn có nút chính **Mở file** và nút viền **Mở dự án**. Công việc gần đây hiển thị thành danh sách phẳng toàn chiều rộng, trạng thái bảo vệ nằm trong khu vực riêng. Thanh biểu tượng gọn có chú giải cho từng không gian làm việc. Thanh công cụ và tab của file, PDF và trình duyệt dùng các điều khiển phẳng đồng nhất.
+Trên **Trang chủ**, chọn **Mở file** để mở một tài liệu hoặc **Mở dự án** để mở thư mục. Kiểm tra trạng thái bảo vệ trước khi trình chiếu. Khi đủ chỗ, thanh bên trên **Trang chủ** và **Trình chiếu** hiện tên bên cạnh biểu tượng. Nếu cửa sổ hẹp, di chuột lên biểu tượng để xem tên nút.
 
 ![Trang chủ QuietShare](quietshare-home.png)
 
@@ -105,7 +105,7 @@ Hình minh họa bố cục Home. Phiên bản, ngôn ngữ, lịch sử và k�
 
 ### Mở lại công việc gần đây
 
-1. Chọn **Tổng quan** ở thanh bên để về Home.
+1. Chọn **Trang chủ** ở thanh bên.
 2. Tìm file hoặc dự án trong danh sách gần đây.
 3. Chọn mục để mở lại.
 4. Dùng nút trang trước hoặc trang sau khi có nhiều mục.
@@ -123,11 +123,11 @@ Các thao tác này không xóa file hoặc thư mục gốc. Xóa lịch sử k
 
 ### Dùng thanh bên
 
-- **Tổng quan** trở về Home.
+- **Trang chủ** mở danh sách gần đây và phần cập nhật.
 - **Tệp đang mở** trở về tài liệu hiện tại.
 - Nhấp phải **Tệp đang mở** để chọn file khác hoặc soạn lời nhắc.
 - **Trình duyệt** mở không gian duyệt web tùy chọn.
-- **Kiểm tra WGC** xác minh capture. Nút Play hoặc Dừng trình chiếu bắt đầu hoặc dừng Smart Mirror.
+- **Kiểm tra WGC** xác minh capture. **Chia sẻ** mở danh sách nguồn. Chọn **Dừng chiếu** để kết thúc phiên.
 - **Cài đặt** có giao diện, đọc/tệp, trình chiếu, trình duyệt, cuộc họp, bố cục, phím tắt và dữ liệu.
 
 Di chuột để đọc chú giải các nút biểu tượng nhỏ. Với màn hình laptop nhỏ, ẩn thanh không cần thiết trong Bố cục hoặc dùng F11 để tập trung.
@@ -506,7 +506,7 @@ Windows nhận yêu cầu không phải bảo đảm an toàn chung. WGC đạt 
 6. Quan sát đầu nhận với tài liệu thử không nhạy cảm.
 7. Chỉ mở lời nhắc riêng sau khi các kiểm tra cần thiết đạt.
 
-Giữ QuietShare trên màn điều khiển. Ở chế độ **Màn hình**, đó là màn được chia sẻ. Ở chế độ **Ứng dụng** hoặc **Tab web**, đầu ra chỉ có cửa sổ hoặc trang đã chọn. Tệp trong trình đọc vẫn ở chế độ riêng tư.
+Giữ QuietShare trên màn điều khiển. Ở chế độ **Màn hình**, đó là màn được chia sẻ. Ở chế độ **Cửa sổ** hoặc **Tab nội bộ**, đầu ra chỉ có cửa sổ hoặc trang đã chọn. Tệp trong trình đọc vẫn ở chế độ riêng tư.
 
 ### Những điều kiện gây dừng bảo vệ
 
@@ -565,8 +565,8 @@ Các điều kiện này không chứng minh dây hoặc máy chiếu bị hỏn
 
 ### Bảng trình chiếu và xem trước luồng đang gửi
 
-1. Mở **Trình chiếu** từ menu bố cục hoặc Chuyển nhanh.
-2. Mở **Chọn nguồn**, rồi chọn **Màn hình**, **Ứng dụng** hoặc **Tab web**. Chọn một mục và màn **Đích**, sau đó bấm **Chia sẻ**.
+1. Chọn **Trình chiếu** trên Trang chủ. Bạn cũng có thể dùng menu bố cục hoặc Chuyển nhanh.
+2. Mở **Chọn nguồn**, rồi chọn **Màn hình**, **Cửa sổ** hoặc **Tab nội bộ**. Chọn một mục và màn **Đích**, sau đó bấm **Chia sẻ**.
 3. Bấm **Đổi nguồn** trong phiên để chuyển. Bấm **Hủy** trước khi xác nhận để giữ nguồn đang phát. Để chiếu một tab khác, mở tab đó, chọn **Chia sẻ tab này** trong menu trình duyệt và xác nhận.
 4. Chọn **Hướng xử lý** để đọc thao tác ứng với mã lỗi. Chức năng này giữ nguyên các kiểm tra bảo vệ và không tự bật lại đầu ra.
 5. **Hiện xem trước / Ẩn xem trước** điều khiển khung xem các hình đã được QuietShare gửi thành công. Khung dùng lại tài nguyên GPU của luồng chiếu, tối đa 10 FPS. Không tạo phiên capture riêng hay lưu file ảnh.
@@ -578,7 +578,7 @@ Tab có nhãn **Đang chia sẻ** tiếp tục lên màn đích khi bạn xem ta
 
 ### Edge, Canva và trò chơi toàn màn hình
 
-Với cửa sổ Microsoft Edge bên ngoài, chọn **Ứng dụng**, rồi chọn cửa sổ Edge. Chế độ này thu nội dung đang hiện trong cửa sổ đã chọn. Chuyển tab Edge sẽ đổi nội dung được gửi. **Tab web** chỉ chọn tab bên trong QuietShare và giữ tab đó làm nguồn khi bạn xem các tab QuietShare khác.
+Với cửa sổ Microsoft Edge bên ngoài, chọn **Cửa sổ**, rồi chọn cửa sổ Edge. Chế độ này thu nội dung đang hiện trong cửa sổ đã chọn. Chuyển tab Edge sẽ đổi nội dung được gửi. **Tab nội bộ** chỉ chọn tab bên trong QuietShare và giữ tab đó làm nguồn khi bạn xem các tab QuietShare khác.
 
 v0.26.0 phục hồi gián đoạn capture ngắn lúc cửa sổ đã chọn vào hoặc thoát toàn màn hình. Phục hồi bám đúng mã cửa sổ cũ, có thể tạm đứng hoặc trống hình và không đổi sang thu toàn màn hình. Thu nhỏ, đóng, thay hoặc ẩn cửa sổ quá lâu vẫn làm dừng chia sẻ. Nếu Canva mở cửa sổ trình chiếu khác, dùng **Đổi nguồn** để chủ động chọn cửa sổ mới. Lỗi bảo vệ, GPU hoặc cấu hình màn hình vẫn dừng theo quy tắc hiện có. Kiểm tra xem trước và đầu nhận thực tế sau khi chuyển. Thay đổi phục hồi này không xác lập rằng phiên Canva/Logiscool đã đăng nhập hoặc cấu hình hai màn vật lý đã được thử.
 
@@ -586,7 +586,7 @@ v0.26.2 xử lý capture cửa sổ ngoài khi Windows báo có khung hình mớ
 
 ### Tìm phần xem trước luồng đang gửi
 
-1. Chọn **Mở xem trước** trên Home hoặc biểu tượng mắt **Xem trước** ở thanh bên.
+1. Chọn **Trình chiếu** trên Trang chủ hoặc biểu tượng con mắt ở thanh bên.
 2. Chọn màn nguồn và màn đích, thực hiện kiểm tra bảo vệ hiện có trước khi bắt đầu chiếu.
 3. Xem trước hiển thị khung hình QuietShare thực sự đã gửi. Trước khi chiếu, khung có lời giải thích, không chèn luồng minh họa.
 4. **Ẩn xem trước** giải phóng bộ dựng GPU và nhớ lựa chọn. Khung tĩnh báo đang tắt giúp vẫn tìm thấy mục này. Chọn **Hiện xem trước** khi muốn dùng lại bộ dựng trực tiếp.
@@ -944,7 +944,7 @@ Windows nhận loại trừ không thay thế được kết quả xác minh th�
 
 ### QS-P025 `window-unavailable`
 
-Cửa sổ đã đóng, bị thu nhỏ hoặc không cấp được khung hình. Khôi phục hoặc mở lại cửa sổ, rồi vào **Chọn nguồn > Ứng dụng** để chọn lại.
+Cửa sổ đã đóng, bị thu nhỏ hoặc không cấp được khung hình. Khôi phục hoặc mở lại cửa sổ, rồi vào **Chọn nguồn > Cửa sổ** để chọn lại.
 
 ### QS-P099 - lý do chưa biết
 

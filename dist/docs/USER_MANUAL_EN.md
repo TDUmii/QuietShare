@@ -2,7 +2,7 @@
 
 > **Illustrated walkthrough:** [8 real UI screenshots with numbered red click targets](VISUAL_GUIDE_EN.md).
 
-English edition - QuietShare v0.26.3
+English edition - QuietShare v0.26.4
 
 Read, prepare and present with private notes on Windows.
 
@@ -97,7 +97,7 @@ Uninstalling does not erase saved scripts or all local user data. Portable use a
 
 Home provides quick access to files and project folders you have actually opened. It does not insert demonstration recent files into your history.
 
-The compact **Home** header includes a primary **Open file** button and an outlined **Open project** button. Recent work uses a flat list across the available width, with protection status in its own section. The compact icon rail uses tooltips to identify each workspace. File, PDF and browser toolbars and tabs use matching flat controls.
+On **Home**, choose **Open file** for one document or **Open project** for a folder. Check the protection status before presenting. When there is room, the sidebar on **Home** and **Presentation** shows labels beside the icons. In a narrow window, hover over an icon to see its name.
 
 ![QuietShare Home](quietshare-home.png)
 
@@ -105,7 +105,7 @@ The illustration shows the Home layout. Your version, language, recent entries a
 
 ### Open recent work
 
-1. Return to **Overview** on the sidebar.
+1. Choose **Home** in the sidebar.
 2. Find the file or project in Recent Files.
 3. Select the entry to reopen it.
 4. Use the previous or next page controls when more entries are available.
@@ -123,11 +123,11 @@ These actions do not delete the original files or folders. Removing history does
 
 ### Navigate the sidebar
 
-- **Overview** returns to Home.
+- **Home** shows recent items and software updates.
 - **Open files** returns to the active document.
 - Right-click **Open files** to switch to another open file or compose a script.
 - **Browser** opens the optional browsing workspace.
-- **Verify WGC** runs capture verification. The projection Play or Stop control starts or stops Smart Mirror.
+- **Verify WGC** runs capture verification. **Share** opens the source picker. Choose **Stop sharing** to end the session.
 - **Settings** groups appearance, reading/files, projection, browser, meetings, workspace, shortcuts and data.
 
 Use tooltips to identify compact icon controls. For a small laptop display, hide unneeded bars through Layout or use F11 focus mode.
@@ -506,7 +506,7 @@ An accepted Windows request alone is not a general guarantee of safety. A local 
 6. Inspect the receiver using harmless material.
 7. Open private notes only after the required checks succeed.
 
-Keep QuietShare on the control display. In **Screen** mode, that is the display you share. In **Window** or **Web tab** mode, the output is limited to the selected window or page. Files open in the private reader remain private.
+Keep QuietShare on the control display. In **Screen** mode, that is the display you share. In **Window** or **Built-in tab** mode, the output is limited to the selected window or page. Files open in the private reader remain private.
 
 ### What causes a safety stop
 
@@ -565,8 +565,8 @@ These conditions do not prove that a cable or projector is defective. Use the ex
 
 ### Projection board and live outgoing preview
 
-1. Open **Presentation** from the layout menu or Quick switch.
-2. Select **Choose source**, then choose **Screen**, **Window** or **Web tab**. Choose an item and the **Target** display, then select **Share**.
+1. Select **Presentation** on Home. You can also use the layout menu or Quick switch.
+2. Select **Choose source**, then choose **Screen**, **Window** or **Built-in tab**. Choose an item and the **Target** display, then select **Share**.
 3. Select **Change source** during a session to switch. **Cancel** before confirmation keeps the current share. To share another browser tab, open it and choose **Share this tab** in the browser menu. Confirm the switch in the picker.
 4. Select **Recovery** for the action associated with that code. It does not weaken the privacy checks or automatically restart output.
 5. **Show preview / Hide preview** controls a local preview of frames successfully sent by QuietShare. It reuses the outgoing GPU resource at up to 10 FPS. No separate capture or image file is created.
@@ -578,7 +578,7 @@ The tab marked **Sharing** stays on the audience display while you browse other 
 
 ### Edge, Canva and game fullscreen
 
-For an external Microsoft Edge window, choose **Window**, then select that Edge window. This captures the selected window's active content. Switching its Edge tabs changes the outgoing content. **Web tab** selects only a tab inside QuietShare and keeps that selected tab pinned while you browse other QuietShare tabs.
+For an external Microsoft Edge window, choose **Window**, then select that Edge window. This captures the selected window's active content. Switching its Edge tabs changes the outgoing content. **Built-in tab** selects only a tab inside QuietShare and keeps that selected tab pinned while you browse other QuietShare tabs.
 
 v0.26.0 recovers brief capture interruptions when the selected window enters or leaves fullscreen. Recovery stays on the same window handle and can briefly pause or blank the output. It never switches to the whole screen. A minimized, closed, replaced or persistently hidden window still stops sharing. If Canva opens a different presentation window, explicitly select it with **Change source**. Protection, GPU and display-topology failures retain their normal stops. Check the outgoing preview and the actual receiver after switching. These recovery changes do not establish that an authenticated Canva/Logiscool session or a physical two-display setup has been tested.
 
@@ -586,7 +586,7 @@ v0.26.2 processes external-window capture when Windows reports a new frame, with
 
 ### Find the outgoing preview
 
-1. Choose **Open preview** on Home, or the **Preview** eye icon on the sidebar.
+1. Choose **Presentation** on Home or the eye icon in the sidebar.
 2. Select source and destination displays and follow the existing protection checks before starting projection.
 3. The preview shows frames actually sent by QuietShare. Before projection starts, the frame displays an explanatory placeholder. No demonstration stream is inserted.
 4. **Hide preview** releases its GPU renderer and remembers the choice. A static off placeholder keeps this section findable. **Show preview** enables the live renderer again when wanted.
