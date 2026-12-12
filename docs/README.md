@@ -13,9 +13,9 @@ Both volumes cover installation, daily use, sharing workflows and every projecti
 
 Cả hai quyển đều hướng dẫn cài đặt, sử dụng hằng ngày, các cách chia sẻ và toàn bộ mã lỗi trình chiếu.
 
-Current manuals cover v0.26.2, including event-paced external-window sharing, fullscreen recovery, Rust base64 decoding for QuietShare tabs and in-app updates. Illustrated screenshots retain their dated v0.25.0 edition.
+The v0.26.3 manuals cover the 16 KiB decoder buffer for shared QuietShare tabs, external window sharing, fullscreen recovery and in-app updates. The illustrated guides retain the dated v0.25.0 screenshots.
 
-Hướng dẫn hiện tại dành cho v0.26.2, có chia sẻ cửa sổ ngoài theo khung hình, phục hồi toàn màn hình, giải mã base64 Rust cho tab QuietShare và cập nhật trong ứng dụng. Ảnh minh họa giữ ấn bản v0.25.0 đã ghi ngày.
+Hướng dẫn v0.26.3 giới thiệu bộ đệm giải mã 16 KiB cho tab chia sẻ trong QuietShare, cách chia sẻ cửa sổ ngoài, khôi phục khi toàn màn hình và cập nhật trong ứng dụng. Các hướng dẫn bằng ảnh giữ hình minh họa của bản v0.25.0.
 
 | Guide | Hướng dẫn |
 |---|---|

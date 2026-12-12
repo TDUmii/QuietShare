@@ -14,7 +14,7 @@ A Windows companion for scripts, documents and web browsing. Smart Mirror sends 
 
 ![QuietShare Home / Trang chủ QuietShare](docs/quietshare-home.png)
 
-**v0.26.2:** Event-paced external windows. / Chia sẻ cửa sổ ngoài theo khung hình.
+**v0.26.3** - 16 KiB base64 scratch for tabs / Bộ đệm tạm base64 16 KiB cho tab.
 
 ## 🚀 Get started / Bắt đầu
 

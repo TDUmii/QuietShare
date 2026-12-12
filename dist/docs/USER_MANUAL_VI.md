@@ -2,7 +2,7 @@
 
 > **Có hướng dẫn bằng ảnh:** [Xem 8 ảnh chụp giao diện có đánh số và khoanh đỏ](VISUAL_GUIDE_VI.md).
 
-Ấn bản tiếng Việt - QuietShare v0.26.2
+Ấn bản tiếng Việt - QuietShare v0.26.3
 
 Đọc, chuẩn bị và thuyết trình với lời nhắc riêng trên Windows.
 
@@ -408,6 +408,8 @@ Tổ hợp trùng hoặc dành riêng sẽ bị từ chối. Ứng dụng khác 
 Trình duyệt tắt ở mỗi lần mở ứng dụng. Tính năng cần Microsoft Edge WebView2 Runtime. Bật từ không gian Trình duyệt hoặc **Cài đặt > Trình duyệt** khi cần.
 
 v0.26.1 tích hợp bộ giải mã base64 Rust cho ảnh tab trình duyệt chia sẻ bên trong QuietShare. Bộ giải mã giảm công việc CPU ở luồng ảnh này và giữ bộ giải mã Windows cũ cho đầu vào không được hỗ trợ. Capture cửa sổ Edge bên ngoài vẫn dùng WGC và GPU. Đây không phải cam kết tăng tốc toàn ứng dụng hoặc FPS. Bạn không cần cài Rust hoặc DLL Rust riêng.
+
+Từ v0.26.3, bộ giải mã Rust xử lý ảnh của tab chia sẻ trong QuietShare theo từng khối. Bộ đệm tạm giữ nguyên ở 16 KiB kể cả với ảnh lớn. Cửa sổ Edge bên ngoài dùng luồng thu hình riêng.
 
 Cập nhật tiêu đề/trạng thái web liên tục được gom lại để tránh dàn lại toàn bộ giao diện quá nhiều lần. Trang web ẩn không gây dàn lại vùng đọc file/lời nhắc đang dùng. Nếu WebView2 từ chối cho tab nền nghỉ, QuietShare yêu cầu mức bộ nhớ thấp hơn khi runtime hỗ trợ và trả về mức bình thường khi quay lại. Controller và nội dung chưa gửi vẫn được giữ. Tối ưu này không bỏ hoặc tải lại tab. Mức giảm bộ nhớ còn tùy website và runtime.
 

@@ -39,6 +39,32 @@ std::vector<unsigned char> Original(const wchar_t* json,bool onePass=false){
 }
 void Check(const char* name,bool ok){++(ok?passed:failed);if(!ok)std::fprintf(stderr,"FAIL %s\n",name);}
 void Same(const std::wstring& json){Check("legacyExactBytes",Original(json.c_str())==quietshare::DecodeTabFrameData(json.c_str()));}
+void CheckChunkBoundaries(){
+    constexpr size_t chunk=16*1024;
+    // Test the ABI directly too. WinCrypt fallback could hide a Rust rejection
+    // of a valid block or accept a prefix when the padding is misplaced.
+    auto probe=[](const std::wstring& encoded,const std::vector<unsigned char>& expected={}){
+        const size_t capacity=encoded.size()/4*3;
+        std::vector<unsigned char> guarded(capacity+2,0xa5);
+        const auto count=quietshare_base64_decode_utf16(reinterpret_cast<const std::uint16_t*>(encoded.data()),
+            encoded.size(),guarded.data()+1,capacity);
+        Check("chunkAbiExactBytesOrRejection",count==expected.size()&&std::equal(expected.begin(),expected.end(),guarded.begin()+1));
+        Check("chunkAbiOutputGuards",guarded.front()==0xa5&&guarded.back()==0xa5);
+        Same(L"{\"data\":\""+encoded+L"\"}");
+    };
+    for(size_t boundary:{chunk,2*chunk}){
+        for(size_t length:{boundary-4,boundary,boundary+4})for(size_t padding=0;padding<=2;++padding){
+            std::vector<unsigned char> bytes(length/4*3-padding);
+            for(size_t i=0;i<bytes.size();++i)bytes[i]=static_cast<unsigned char>(i*31+i/257);
+            const auto encoded=Encode(bytes);
+            Check("chunkFixtureLength",encoded.size()==length);
+            if(encoded.size()==length)probe(encoded,bytes);
+        }
+        const std::wstring prefix(boundary-4,L'A');
+        for(const auto* end:{L"Zg==",L"Zm8="})probe(prefix+end+L"Zm9v");
+        for(const auto* tail:{L"\u0141AAA",L"Zh==",L"Zm9=",L"\r\n  Zm9v"})probe(prefix+L"AAAA"+tail);
+    }
+}
 volatile std::size_t consumed=0;
 struct Times{std::vector<double> old,one,rust;};
 template<class F> double Run(F function,int count){
@@ -50,6 +76,7 @@ double Median(std::vector<double> values){std::sort(values.begin(),values.end())
 }
 int main(){
     Check("nullJsonRejected",quietshare::DecodeTabFrameData(nullptr).empty());
+    CheckChunkBoundaries();
     for(size_t length=0;length<=257;++length){
         std::vector<unsigned char> bytes(length);for(auto& b:bytes)b=static_cast<unsigned char>(Random()>>24);
         const auto encoded=Encode(bytes);const std::wstring json=L"{\"data\":\""+encoded+L"\"}";

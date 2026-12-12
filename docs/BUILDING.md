@@ -116,6 +116,25 @@ These are local median measurements over seven rounds using synthetic noisy imag
 
 Đây là trung vị bảy lượt đo cục bộ bằng ảnh nhiễu giả lập. Số đo không gồm CDP chụp ảnh, trình chiếu GPU hoặc đầu nhận vật lý. Kết quả bộ giải mã khoảng năm lần không phải mức tăng tốc toàn ứng dụng hay cam kết FPS. Dùng cùng tải và toolchain khi so trên máy khác.
 
+### v0.26.3 compared with v0.26.2 / So sánh v0.26.3 với v0.26.2
+
+The decoder reuses a 16 KiB stack buffer. It checks all UTF-16 units before writing and only allows padding in the last block. A separate allocation probe on six synthetic frame sizes counted one Rust heap allocation per call in v0.26.2 and zero in v0.26.3. The caller still owns both input and output. No extra DLL is required.
+
+Bộ giải mã dùng lại vùng đệm 16 KiB trên ngăn xếp. Mọi ký tự UTF-16 đều được kiểm tra trước khi ghi. Chỉ khối cuối được có dấu đệm. Trên sáu mẫu ảnh, số lần cấp phát bộ nhớ động trong Rust giảm từ một xuống không cho mỗi lần gọi. Phía gọi vẫn giữ cả vùng đầu vào và đầu ra. Người dùng không cần cài DLL mới.
+
+| Image / Ảnh | JSON + base64 (ms), 0.26.2 → 0.26.3 | With JPEG / Gồm JPEG (ms), 0.26.2 → 0.26.3 |
+|---|---:|---:|
+| Slide 1080p | 0.078 → 0.023 | 4.36 → 4.11 |
+| Tiles / Ô màu 1080p | 0.300 → 0.102 | 6.99 → 7.03 |
+| Noise / Nhiễu 1080p | 2.052 → 1.058 | 16.78 → 15.81 |
+| Slide 4K | 0.330 → 0.111 | 14.99 → 15.00 |
+| Tiles / Ô màu 4K | 2.043 → 1.030 | 26.43 → 25.58 |
+| Noise / Nhiễu 4K | 11.511 → 8.901 | 74.14 → 69.51 |
+
+These medians come from 11 alternating rounds in one optimized Windows test program linked to both decoder versions. The comparison includes the C++ bridge and excludes screen capture, GPU output and external Edge. The largest sample previously requested 6,647,376 temporary bytes in Rust. Total time with Windows JPEG decoding improved on four samples and rose by less than 0.6% on two. Run `tests/run-tab-decoder.ps1` for the current version's Rust checks, block boundary cases and comparisons with WinCrypt. That script uses the Windows decoder as its baseline.
+
+Các số trên là trung vị 11 lượt chạy xen kẽ hai phiên bản trong cùng chương trình thử trên Windows. Phép đo gồm phần gọi từ C++, không gồm chụp màn hình, xuất hình qua GPU hay cửa sổ Edge ngoài. Mẫu lớn nhất trước đây cần cấp phát tạm 6.647.376 byte trong Rust. Khi tính cả giải mã JPEG của Windows, thời gian giảm trên bốn mẫu và tăng dưới 0,6% trên hai mẫu. Chạy `tests/run-tab-decoder.ps1` để kiểm tra Rust, các trường hợp biên và so sánh phiên bản hiện tại với bộ giải mã WinCrypt của Windows.
+
 ## External-window frame pacing / Nhịp capture cửa sổ ngoài
 
 v0.26.2 keeps external Edge capture in native WGC and D3D. A free-threaded FrameArrived callback only posts a coalesced wake message. Frame retrieval, GPU work and fresh privacy/source-identity validation stay on the owning UI thread. A one-shot high-resolution waitable timer enforces the 15/30/60 FPS processing cap without catch-up bursts. A 250 ms watchdog validates and drains pending work, including missed notifications and static fullscreen resize recovery. Event or timer setup failure retains the existing 33/16/8 ms polling fallback. Screen capture also retains polling. These limits do not control WGC's producer, website memory or the actual display rate.

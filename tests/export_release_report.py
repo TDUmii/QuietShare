@@ -8,7 +8,7 @@ import shutil
 import subprocess
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = '0.26.2'
+VERSION = '0.26.3'
 
 def sha256(path):
     return hashlib.sha256((ROOT / path).read_bytes()).hexdigest()
@@ -77,10 +77,35 @@ def main():
     for path, expected in wake_binding.items():
         if path!='testBinarySha256':assert sha256(path)==expected, path
     assert sha256('artifacts/qa-frame-wake/frame-wake-regression.exe')==wake_binding['testBinarySha256']
-    assert window_performance['version']==VERSION and window_performance['failed']==0 and all(window_performance['checks'].values())
+    # The external-window implementation did not change in the internal-tab
+    # release. Keep its hash-bound measurements as history, outside today's count.
+    assert window_performance['version']=='0.26.2' and window_performance['failed']==0 and all(window_performance['checks'].values())
+    assert window_performance['candidateMirrorSha256']==sha256('src/Mirror.cpp')
     for path, expected in window_performance['sourceSha256'].items():
         assert sha256(path)==expected, path
-    assert decoder['failed']==0 and decoder['passed']>2000 and all(decoder['rustChecks'].values())
+    assert decoder['failed']==0 and decoder['passed']>=2935 and all(decoder['rustChecks'].values())
+    # The local, isolated comparison uses an archive of the prior release.
+    # It is supplemental to the required, reproducible native Rust checks.
+    comparison_path = 'rust-round2/ab/comparison.json'
+    cdp_path = 'rust-round2/ab/cdp/results.json'
+    comparison = cdp = None
+    if (ROOT/'artifacts'/comparison_path).exists() or (ROOT/'artifacts'/cdp_path).exists():
+        comparison, cdp = read(comparison_path), read(cdp_path)
+        for probe in (comparison, cdp):
+            assert probe['baseline']=='c20600775e3c283bd930d93012f1cc07230f8d9a'
+            assert probe['candidatePortSha256']==sha256('rust/tab-decoder/src/port.rs')
+            assert probe['checks'] and all(probe['checks'].values())
+            for path, expected in probe['sourceSha256'].items():
+                assert sha256(path)==expected, path
+        assert comparison['parity']['failed']==0 and comparison['parity']['matched']>=1029
+        assert len(comparison['cases'])==6
+        for sample in comparison['cases']:
+            assert sample['oldRustAllocCount']==1 and sample['newRustAllocCount']==sample['newRustRequestedBytes']==0
+            assert 0<sample['newBridgeMs']<sample['oldBridgeMs']
+        assert len(cdp['cases'])==4 and cdp['totalPixels']==20736000
+        for sample in cdp['cases']:
+            assert sample['exactJpegBytes'] and sample['bothRustPathsAccepted'] and sample['nonUniform']
+            assert sample['matchingPixels']==sample['width']*sample['height']
     assert decoder['pipeline']['failed']==0 and all(0<item['rustCombinedMs']<item['combinedMs'] for item in decoder['pipeline']['cases'])
     for path, expected in decoder['sourceSha256'].items():
         assert sha256(path)==expected, path
@@ -155,7 +180,6 @@ def main():
         ('WGC / canary / cancellation','qa-mirror/mirror-regression.json'),
         ('D3D11 production renderer / WARP','qa-mirror/mirror-render-regression.json'),
         ('Window capture event coalescing / modal deadlines / stale callbacks / privacy','qa-frame-wake/frame-wake-regression.json'),
-        ('External Edge capture / measured A-B workloads / fullscreen recovery','edge-optimization/window-performance.json'),
         ('Source window / geometry / native move and resize guard','qa-mirror-window-guard/mirror-window-guard-regression.json'),
         ('Projection interruption / native shell notice','qa-projection-notice/projection-notice-regression.json'),
         ('Official update metadata / direct setup download / SHA-256 / cancellation','qa-updater/updater-regression.json'),
@@ -180,6 +204,9 @@ def main():
         ('Real setup CLI / parent wait / in-place restart / unsaved draft preservation','update-handoff.json'),
         ('Bilingual guides / recovery code coverage / source links','docs-regression.json'),
         ('PDF manuals / Unicode / source fingerprints / page structure','manuals-regression.json')]
+    if comparison:
+        reports.extend([('Rust decoder vs v0.26.2 / returned bytes / bounded scratch / allocations',comparison_path),
+                        ('Internal tab decoder / actual Chromium screenshot responses / JPEG and pixel parity',cdp_path)])
     suites=[]
     for name,path in reports:
         data=read(path)
@@ -210,9 +237,9 @@ def main():
               'nativeSourceBindings':native_bindings,
               'longSession':{'status':'NOT RUN','reason':'No new physical receiver or long session soak requested; historical v0.9.1 soak is excluded from current release evidence and counts'},
               'sourceWindowGuard':guard,
-              'externalEdgeFullscreen':{'observation':edge,'bindings':edge_binding},
+              'externalEdgeFullscreen':{'measuredVersion':'0.26.2','observation':edge,'bindings':edge_binding},
               'externalWindowPerformance':window_performance,
-              'rustTabDecoder':decoder,
+              'rustTabDecoder':decoder,'rustDecoderComparison':comparison,'tabScreenshotParity':cdp,
               'optionalSpeech':read('qa-speech/speech-runtime-regression.json'),
               'readingMeetingResources':reading_meeting.get('metrics',{}),
               'listedVideoControllers':controllers,
@@ -229,6 +256,15 @@ def main():
     (internal/f'test-evidence-v{VERSION}.json').write_text(json.dumps(evidence,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
     rows='\n'.join(f"| {s['name']} | {s['passed']} | 0 | PASS |" for s in suites)
     hashes='\n'.join(f"| `{name}` | {file['bytes']:,} | `{file['sha256']}` |" for name,file in inventory['files'].items())
+    decoder_summary = ('- **Internal tab decoder.** The Rust decoder uses one 16 KiB ASCII stack buffer and the existing C ABI. '
+                       'Cargo and native tests cover UTF-16, block boundaries, padding and the WinCrypt fallback. '
+                       'The handwritten C ABI is outside the generated bridge model of rust-anything 1.5.1. No CLI gate pass is claimed.')
+    if comparison:
+        decoder_summary += (f" The paired comparison with v0.26.2 matched {comparison['parity']['matched']} cases for returned data, WinCrypt fallback and bounds. "
+                            f"On {comparison['parity']['discardedScratchDifferencesOnFailure']} rejected inputs, bytes in the discarded scratch area differed after a zero return. "
+                            "A separate probe recorded zero Rust heap requests across six synthetic frames. "
+                            f"Four real Chromium screenshot responses from synthetic pages matched over {cdp['totalPixels']:,} decoded pixels. "
+                            "These checks do not measure external-window capture or physical receiver performance.")
     report=f'''# QuietShare v{VERSION} - Test report
 
 Build and automated validation completed on Windows build {evidence['windowsBuild']} x64. **{total} checks PASS, 0 FAIL.** Physical receiver sign-off remains **NOT TESTED**. The original v0.3 baseline passed before changes; its results are retained in the sanitized evidence.
@@ -268,7 +304,8 @@ Detailed sanitized check names and payload metadata: [test-evidence-v{VERSION}.j
 - **Native pickers and Settings:** the shipping EXE opens capture-protected file/project pickers, multi-opens actual fixture files and loads a project tree on this host's single display. Battery and unrelated device notifications preserve the dialog; F8 closes it and locks content. Exact manual 37 / 91 pt input and invalid-size rejection with a hidden status bar are tested. The separate synthetic Settings suite covers native scrolling/clipping, focus-into-view handlers, 8-200 pt and 25-400% manual input, inline validation, category-based controls, layout reset and the Display shortcut. Caret-at-end on focus/first click, native subsequent editing, small wheel packets, fractional motion, reversal and edge clamping are covered. Shipping tab-strip checks compare a whole notch with ten and 120 smaller packets on each axis and preserve active-tab visibility. Settings moves existing rows in a deferred native batch instead of refreshing the document/browser workspace for each wheel packet. The removed font slider is absent. These HWND tests do not claim physical touchpad, Tab or pointer delivery.
 - **WGC:** real positive-control capture sees an unprotected marker, then protected capture excludes it while public checkerboard pixels remain visible. Canary PASS on {mirror['monitorCount']} enumerated display, observed {mirror['canaryElapsedMs']} ms. Black/ambiguous/partial/invalid frames fail. Affinity loss, uncovered private popups, state invalidation, UI cancellation and synchronous close during WinRT initialization revoke confidence safely. The tools popup owns WDA 0x11 before it appears; real WGC tests confirm verification stays valid while open and after Esc. Only exact registered public monitor lists use the public-popup exception.
 - **Capture pacing and resources:** Saver/Balanced/Performance cap projection processing at 15/30/60 FPS. External-window WGC arrivals wake the UI thread through a coalesced message, with a high-resolution one-shot deadline to retain fractional cadence without catch-up bursts. A 250 ms watchdog still validates safety and drains a pending frame, including static resize recovery. Fresh privacy and source-identity checks precede each presentation. Unsupported event/timer setup retains the 33/16/8 ms polling fallback, also used by screen capture. Performance 60 is the default, and profiles can change during projection. The independent 250 ms display-affinity/topology guard remains. These limits govern application processing, not the Windows WGC producer or website memory, and do not guarantee actual FPS. Shipping checks cover local preference V3 persistence with V1/V2 migration. Physical two-monitor FPS and latency were not independently measured on this one-monitor host.
-- **External Edge measurements:** sequential eight-second samples of an isolated local CSS animation used the production WGC/renderer/full-controller path with test-only primed single-display state. Normal-source throughput was 48.73 to 54.63 FPS with effectively equal host CPU; fullscreen was 48.69 to 52.00 FPS with CPU 5.08 to 4.49 percent of one logical core. Fullscreen p95 frame interval slightly worsened, 32.68 to 33.33 ms, so no general latency or cadence improvement is claimed. A four-second static synthetic source reduced capture timer messages from 256 to 16 and host CPU from 3.51 to 0.78 percent of one core. CPU excludes Edge renderer/GPU processes. The separate 30-second event-controller check presented 1,620 frames without capture/identity errors across normal/fullscreen/normal, continuing for over 20 seconds after restoration. The 24-second per-frame WGC pixel observation recorded {edge['capturedFrames']} frames, {edge['transitionPixelFrames']} transient source frame differing from the synthetic red background, and correct final restored pixels. WGC timestamps can refer to a future compositor refresh; signed timestamp ages are not receiver latency. All reports and fixture binaries are hash-bound. Authenticated Canva/Logiscool and a physical destination remain untested.
+{decoder_summary}
+- **Historical external Edge measurements from v0.26.2, excluded from this release's check count.** Sequential eight-second samples of an isolated local CSS animation used the production WGC/renderer/full-controller path with test-only primed single-display state. Normal-source throughput was 48.73 to 54.63 FPS with effectively equal host CPU; fullscreen was 48.69 to 52.00 FPS with CPU 5.08 to 4.49 percent of one logical core. Fullscreen p95 frame interval slightly worsened, 32.68 to 33.33 ms, so no general latency or cadence improvement is claimed. A four-second static synthetic source reduced capture timer messages from 256 to 16 and host CPU from 3.51 to 0.78 percent of one core. CPU excludes Edge renderer/GPU processes. The separate 30-second event-controller check presented 1,620 frames without capture/identity errors across normal/fullscreen/normal, continuing for over 20 seconds after restoration. The 24-second per-frame WGC pixel observation recorded {edge['capturedFrames']} frames, {edge['transitionPixelFrames']} transient source frame differing from the synthetic red background, and correct final restored pixels. WGC timestamps can refer to a future compositor refresh; signed timestamp ages are not receiver latency. All reports and fixture binaries are hash-bound. Authenticated Canva/Logiscool and a physical destination remain untested.
 - **Browser verification during projection:** a same-owner/source mounted browser proof preserves the existing capture, destination and projector while presentation stays frozen on its last safe public frame. The positive control and two consecutive excluded frames still run. Canary unmount/destruction and DWM flush precede a compositor QPC timestamp barrier; queued positive/checker frames at or before that barrier cannot reach output. Focused native-state and frame-timestamp regressions cover preservation, cancellation, no automatic resurrection and stale-frame rejection. Failed/unsafe proofs still stop and lock output. The actual browser WGC proof is exercised on this host; the complete simultaneous browser-plus-physical-projector sequence remains unverified without a second display.
 - **File icons and screen identity:** Explorer caches its type-icon image list per DPI, with distinct code/language/config/image/PDF/folder icons and matching document-tab icons. Native tests cover image-list reuse/replacement and folder expansion state. Display labels use the Windows display number, primary role and the current window's monitor, retaining distinct source/destination defaults even at equal resolutions. Single-monitor live identity is tested; the physical dual-monitor label mapping still needs receiver-side observation.
 - **Optional browser:** the shipping EXE starts with browsing off and creates no web profile until explicit enable. The actual WebView2 SVG marker passes positive and excluded WGC capture; native black backing cannot satisfy its positive test. Local HTTP fixtures exercise navigation, Back/Forward/Reload, popup/script/credential-dialog suppression, geolocation denial, F8, actual background suspension/resume, process exit on disable, pending-enable cancellation, separate-profile cookies, restart-default-off and offline readers without the loader. Input checks cover domains, URLs, localhost ports, Vietnamese/emoji UTF-8 queries and unsafe-scheme rejection. Shipping checks observe explicit address-bar Vietnamese Google search and public HTTPS navigation. A separate synthetic New Tab DOM/render fixture covers add/edit/remove, persistence, unsafe URL rejection and VI/EN previews; its simulated gate is not privacy proof. Cold start plus browser canary on this host was {browser['metrics']['coldStartAndCanaryMs']} ms. Public ChatGPT HTTPS load observed: {browser['metrics'].get('chatgptPublicHttpsLoaded',False)}; public Google search HTTPS load observed: {browser['metrics'].get('googleSearchPublicHttpsLoaded',False)}. Authenticated ChatGPT messages, third-party OAuth, client certificates and clean-machine missing-runtime behavior are not verified. User web data and raw profiles are excluded from exported evidence and Git.

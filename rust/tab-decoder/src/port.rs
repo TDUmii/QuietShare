@@ -1,7 +1,9 @@
-use base64_simd::{AsOut, STANDARD};
+use base64_simd::{AsOut, STANDARD, STANDARD_NO_PAD};
 
 const MAX_INPUT: usize = 12 * 1024 * 1024;
 const MAX_OUTPUT: usize = 9 * 1024 * 1024;
+const ASCII_CHUNK: usize = 16 * 1024;
+const _: () = assert!(ASCII_CHUNK.is_multiple_of(4));
 
 fn decode_utf16(input: &[u16], output: &mut [u8]) -> Option<usize> {
     if input.is_empty()
@@ -11,18 +13,30 @@ fn decode_utf16(input: &[u16], output: &mut [u8]) -> Option<usize> {
     {
         return None;
     }
-    let mut ascii = Vec::new();
-    ascii.try_reserve_exact(input.len()).ok()?;
-    for &unit in input {
-        if unit > 127 {
-            return None;
-        }
-        ascii.push(unit as u8);
+    // Check all high bits before writing anything. A non-ASCII unit must
+    // never be truncated into a valid base64 character (e.g. U+0141 -> A).
+    if input.iter().fold(0u16, |bits, &unit| bits | unit) > 0x7f {
+        return None;
     }
-    STANDARD
-        .decode(&ascii, output.as_out())
-        .ok()
-        .map(|decoded| decoded.len())
+
+    // Complete quanta can be decoded independently. Only the very last
+    // block may contain padding, even if the input ends on a block boundary.
+    let mut ascii = [0u8; ASCII_CHUNK];
+    let mut blocks = input.chunks(ASCII_CHUNK);
+    let mut written = 0;
+    while let Some(block) = blocks.next() {
+        let bytes = &mut ascii[..block.len()];
+        for (byte, &unit) in bytes.iter_mut().zip(block) {
+            *byte = unit as u8;
+        }
+        let codec = if blocks.len() == 0 {
+            STANDARD
+        } else {
+            STANDARD_NO_PAD
+        };
+        written += codec.decode(bytes, output[written..].as_out()).ok()?.len();
+    }
+    Some(written)
 }
 
 /// Decode one bounded, standard padded base64 payload from WebView2's UTF-16 CDP JSON.
@@ -176,5 +190,36 @@ mod tests {
         assert_eq!(decode_utf16(&source, &mut output), Some(MAX_OUTPUT));
         assert!(output.iter().all(|&value| value == 0));
         assert_eq!(decode_utf16(&[b'A' as u16; 3], &mut output), None);
+    }
+
+    #[test]
+    fn chunk_boundaries_preserve_padded_and_unpadded_quanta() {
+        for groups in [ASCII_CHUNK / 4 - 1, ASCII_CHUNK / 4, 2 * ASCII_CHUNK / 4] {
+            for tail in [b"f".as_slice(), b"fo", b"foo"] {
+                let mut expected = b"foo".repeat(groups);
+                expected.extend_from_slice(tail);
+                assert_eq!(
+                    decode(&STANDARD.encode_to_string(&expected)),
+                    Some(expected)
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn padding_before_final_chunk_is_rejected() {
+        let prefix = "Zm9v".repeat(ASCII_CHUNK / 4 - 1);
+        for tail in ["Zg==", "Zm8="] {
+            assert_eq!(decode(&format!("{prefix}{tail}Zm9v")), None);
+        }
+    }
+
+    #[test]
+    fn late_non_ascii_leaves_destination_untouched() {
+        let mut input = vec![0x41; ASCII_CHUNK + 4];
+        input[ASCII_CHUNK] = 0x141;
+        let mut output = vec![0xa5; input.len() / 4 * 3];
+        assert_eq!(decode_utf16(&input, &mut output), None);
+        assert!(output.iter().all(|&byte| byte == 0xa5));
     }
 }

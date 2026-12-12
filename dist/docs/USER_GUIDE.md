@@ -165,6 +165,10 @@ In v0.26.1, shared tabs inside QuietShare use a bundled Rust base64 decoder to r
 
 Từ v0.26.1, tab chia sẻ bên trong QuietShare dùng bộ giải mã base64 Rust tích hợp để giảm thời gian CPU xử lý ảnh. Đầu vào không được hỗ trợ vẫn dùng bộ giải mã Windows cũ. Thay đổi này không đổi capture cửa sổ Edge bên ngoài và không xác lập một mức FPS. Người dùng không cần cài Rust hoặc DLL Rust riêng.
 
+Starting in v0.26.3, the Rust decoder processes each shared QuietShare tab image in blocks with a 16 KiB temporary buffer. This buffer size stays fixed even for large images. External Edge windows use a separate capture path.
+
+Từ v0.26.3, bộ giải mã Rust xử lý ảnh của tab chia sẻ trong QuietShare theo từng khối. Bộ đệm tạm giữ nguyên ở 16 KiB kể cả với ảnh lớn. Cửa sổ Edge bên ngoài dùng luồng thu hình riêng.
+
 To release more RAM, choose **Browser > overflow > Deep sleep background tabs** and confirm. Save unsent forms first. Eligible background controllers close, while tab addresses/titles/zoom stay in this session. Audible or microphone/camera tabs are retained. Reopening reloads the page and runs fresh verification. Form contents, scroll and navigation history may be lost.
 
 Muốn giải phóng thêm RAM, chọn **Trình duyệt > menu thêm > Cho tab nền nghỉ sâu** rồi xác nhận. Lưu ô nhập chưa gửi trước. Phần chạy của tab nền đủ điều kiện được đóng, địa chỉ/tên/zoom vẫn giữ trong phiên. Tab phát âm thanh hoặc được cấp micro/camera được giữ. Mở lại sẽ tải trang và xác minh mới. Nội dung ô nhập, vị trí cuộn và lịch sử điều hướng có thể mất.

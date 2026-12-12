@@ -1,6 +1,6 @@
 # QuietShare - Illustrated step-by-step guide (English)
 
-Current app: QuietShare 0.26.2. The screenshots below remain the historical 0.25.0 edition. For external-window frame pacing, in-app updates, fullscreen recovery and the internal-tab Rust decoder, read the [current user guide](USER_GUIDE.md).
+Current app: QuietShare 0.26.3. The screenshots below remain the historical 0.25.0 edition. For external-window frame pacing, in-app updates, fullscreen recovery and the internal-tab Rust decoder, read the [current user guide](USER_GUIDE.md).
 
 > **Screenshot version:** QuietShare 0.25.0, real local UI test captures dated November 22, 2026. **Numbered red outlines** were added to point out controls. Locations may change with display scale, window size, language or release. The screenshots are not synthetic mockups.
 

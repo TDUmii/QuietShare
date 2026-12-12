@@ -2,7 +2,7 @@
 
 > **Illustrated walkthrough:** [8 real UI screenshots with numbered red click targets](VISUAL_GUIDE_EN.md).
 
-English edition - QuietShare v0.26.2
+English edition - QuietShare v0.26.3
 
 Read, prepare and present with private notes on Windows.
 
@@ -408,6 +408,8 @@ Reserved or duplicate combinations are rejected. Another application's ownership
 The browser is disabled at each application launch. It requires Microsoft Edge WebView2 Runtime. Enable it from the Browser workspace or **Settings > Browser** when you need it.
 
 v0.26.1 uses a bundled Rust base64 decoder for shared browser-tab images inside QuietShare. It reduces CPU work in that image path, with the legacy Windows decoder retained for unsupported input. External Edge window capture still uses WGC and the GPU. This is not an application-wide speed or FPS guarantee. You do not need to install Rust or an extra Rust DLL.
+
+Starting in v0.26.3, the Rust decoder processes each shared QuietShare tab image in blocks with a 16 KiB temporary buffer. This buffer size stays fixed even for large images. External Edge windows use a separate capture path.
 
 ### Open a page
 
