@@ -8,6 +8,16 @@ Tra mã lỗi trình chiếu và quy trình riêng cho HDMI, TV không dây, cu�
 
 [Giới thiệu](../README.md) · [Thiết lập trình chiếu](PRIVACY.md)
 
+## Mouse stays on one display / Chuột chỉ ở một màn hình
+
+During a **Screen** share, select **Release mouse** to use another display. Restore **Lock mouse** when ready. You can also use **Settings > Projection > Keep mouse on source**. These controls are independent of pointer visibility in the outgoing picture. **Stop** or **F8** ends the share and releases the mouse.
+
+Khi chia sẻ **Màn hình**, bấm **Thả chuột** để dùng màn khác. Bấm **Giữ chuột** khi muốn bật lại. Bạn cũng có thể đổi tại **Cài đặt > Trình chiếu > Giữ chuột ở màn nguồn**. Việc hiện con trỏ trên hình chiếu có công tắc riêng. **Dừng** hoặc **F8** kết thúc phiên và nhả chuột.
+
+If the board says **Mouse lock unavailable**, check whether another app is limiting the pointer. QuietShare respects that limit and retries when Windows releases it. Window and tab shares leave the mouse free.
+
+Nếu bảng báo **Chưa giữ được chuột**, hãy kiểm tra xem ứng dụng khác có đang giới hạn chuột không. QuietShare giữ nguyên giới hạn đó và thử lại khi Windows nhả chuột. Chia sẻ cửa sổ và tab không giới hạn chuột.
+
 ## Content is locked or Start is unavailable / Nội dung bị khóa hoặc không bấm được Bắt đầu
 
 **English**

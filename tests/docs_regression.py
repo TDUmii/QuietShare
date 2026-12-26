@@ -69,6 +69,10 @@ def main():
     check("projection error codes are unique", len(mapping) >= 24 and len({code for _, code in mapping}) == len(mapping))
     for name, book in books.items():
         check(name + ": current edition", "v" + current_version in book)
+        terms = ("Keep mouse on source", "Release mouse", "Presentation pointer") if name.endswith("_EN.md") else (
+            "Giữ chuột ở màn nguồn", "Thả chuột", "Con trỏ khi chiếu")
+        check(name + ": mouse control and pointer visibility match the native UI",
+              all(term in book and term in workspace_source for term in terms))
         for reason, code in mapping:
             heading = re.search(r"^###.*" + code + r".*" + reason + r".*$", book, re.M)
             check(name + ": documents " + code + " " + reason, heading is not None)

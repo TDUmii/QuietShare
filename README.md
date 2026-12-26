@@ -14,9 +14,9 @@ A Windows companion for scripts, documents and web browsing. Smart Mirror sends 
 
 ![QuietShare Home / Trang chủ QuietShare](docs/quietshare-home.png)
 
-**v0.26.5** - Minimized shared windows trigger an alert and automatic recovery.
+**v0.26.6** - Screen sharing keeps the mouse on the source. **Release mouse** lets it cross displays.
 
-Lỡ thu nhỏ cửa sổ đang chia sẻ, QuietShare báo âm thanh và tự khôi phục.
+Chia sẻ **Màn hình** giữ chuột ở màn nguồn. Bấm **Thả chuột** để sang màn khác.
 
 ## 🚀 Get started / Bắt đầu
 
@@ -61,7 +61,7 @@ Lỡ thu nhỏ cửa sổ đang chia sẻ, QuietShare báo âm thanh và tự kh
 
 ## 📊 Project Status / Tình trạng dự án
 
-![QuietShare Project Status: 52 main commits, 0 PRs and 0 issues opened in 30 days / Thống kê 30 ngày](docs/project-status.svg)
+![QuietShare Project Status: 6 main commits, 0 PRs and 0 issues opened in 30 days / Thống kê 30 ngày](docs/project-status.svg)
 
 ## 🛡️ Requirements and protection / Yêu cầu và bảo vệ
 

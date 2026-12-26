@@ -13,6 +13,11 @@ $previousPath = $env:PATH
 $env:PATH = $CompilerRoot + ';' + $env:PATH
 Push-Location $projectRoot
 try {
+    $cursorTest = Join-Path $output 'mirror-cursor-guard-regression.exe'
+    & $compiler '-std=c++17' '-O2' '-Wall' '-Wextra' '-Werror' '-static' '-municode' '-DUNICODE' '-D_UNICODE' '-D_WIN32_WINNT=0x0A00' 'tests/mirror_cursor_guard_regression.cpp' 'src/Privacy.cpp' '-o' $cursorTest '-ld3d11' '-ldxgi' '-ldwmapi' '-lruntimeobject' '-lole32' '-luuid' '-luser32' '-lgdi32' '-lshell32' '-lmsimg32'
+    if ($LASTEXITCODE) { throw 'Screen cursor guard regression compilation failed.' }
+    & $cursorTest (Join-Path $output 'mirror-cursor-guard-regression.json')
+    if ($LASTEXITCODE) { throw 'Screen cursor guard regression failed.' }
     & $compiler '-std=c++17' '-O2' '-Wall' '-Wextra' '-Werror' '-static' '-municode' '-DUNICODE' '-D_UNICODE' '-D_WIN32_WINNT=0x0A00' 'tests/mirror_regression.cpp' 'src/Mirror.cpp' 'src/Privacy.cpp' '-o' (Join-Path $output 'mirror-regression.exe') '-ld3d11' '-ldxgi' '-ldwmapi' '-lruntimeobject' '-lole32' '-luuid' '-luser32' '-lgdi32' '-lshell32' '-lmsimg32'
     if ($LASTEXITCODE) { throw 'Mirror regression compilation failed.' }
     & (Join-Path $output 'mirror-regression.exe') (Join-Path $output 'mirror-regression.json')

@@ -13,9 +13,9 @@ Both volumes cover installation, daily use, sharing workflows and every projecti
 
 Cả hai quyển đều hướng dẫn cài đặt, sử dụng hằng ngày, các cách chia sẻ và toàn bộ mã lỗi trình chiếu.
 
-The v0.26.5 guides explain how to keep sharing after accidentally minimizing a window and when to select a new source.
+The v0.26.6 guides explain how to keep the mouse on the source display or release it while sharing.
 
-Hướng dẫn v0.26.5 giải thích cách chiếu tiếp khi lỡ thu nhỏ cửa sổ và khi nào cần chọn nguồn mới.
+Hướng dẫn v0.26.6 giải thích cách giữ chuột ở màn nguồn hoặc thả chuột ngay khi đang chiếu.
 
 | Guide | Hướng dẫn |
 |---|---|

@@ -32,6 +32,8 @@ python -B tests\portable_regression.py
 - The build produces the application, installer and a separate QA executable.
 - `prepare-rust.ps1 -Check` runs formatting, Clippy with warnings as errors, Rust tests and the locked release build. `build.ps1` also builds the static decoder. `tests/run-tab-decoder.ps1` compares native outputs and performance against the legacy Windows decoder.
 - GUI checks run sequentially against owned processes and isolated profiles.
+- The screen cursor suite uses synthetic desktop layouts and intercepted clip calls. It also starts real WGC capture and an off-desktop test projector without changing your display configuration. For a separate Windows readback check, run `artifacts\qa-mirror\mirror-cursor-guard-regression.exe --native` after the suite. It briefly excludes one pixel at the far edge, immediately releases it and sends no mouse input. It declines to run if another clip is in effect.
+- On a single-display desktop, run `tests\run-cursor-ui.ps1` after building for the optional UI checks. The separate test executable uses an off-desktop target and simulated mouse restrictions. It checks the live buttons and status in both languages at five window sizes, plus F8, source changes and read-only settings.
 - Optionally run `python -B tests/edge_window_guard_integration.py` after the native mirror tests on a Windows machine with Microsoft Edge. It uses a local test page in isolated profiles. It checks outgoing pixels and alert requests without sending global keystrokes or playing a sound.
 - Packaging requires current validation evidence and creates the portable ZIP.
 - Test reports and profiles remain in ignored local build/artifact folders, outside release payloads.
@@ -39,6 +41,8 @@ python -B tests\portable_regression.py
 - Quy trình tạo ứng dụng, bộ cài và EXE QA riêng.
 - `prepare-rust.ps1 -Check` chạy định dạng, Clippy coi cảnh báo là lỗi, kiểm thử Rust và build release theo tệp khóa. `build.ps1` cũng dựng bộ giải mã tĩnh. `tests/run-tab-decoder.ps1` so đầu ra và hiệu năng native với bộ giải mã Windows cũ.
 - Kiểm tra GUI chạy tuần tự trên tiến trình tự tạo và hồ sơ tách biệt.
+- Bộ kiểm tra giữ chuột mô phỏng bố cục màn hình và lệnh giới hạn chuột. Nó còn chạy WGC thật với màn đích thử nghiệm ngoài vùng hiển thị, giữ nguyên cấu hình Windows. Để kiểm tra riêng Windows, chạy `artifacts\qa-mirror\mirror-cursor-guard-regression.exe --native` sau bộ kiểm tra. Lệnh thu hẹp một pixel ở mép xa chuột rồi nhả ngay, không gửi thao tác chuột. Lệnh bỏ qua nếu chuột đang bị giới hạn.
+- Trên máy một màn hình, chạy thêm `tests\run-cursor-ui.ps1` sau khi dựng. Bản thử riêng dùng màn đích ngoài vùng hiển thị và mô phỏng giới hạn chuột. Bài thử kiểm tra nút và trạng thái đang chiếu ở năm kích thước cửa sổ, hai ngôn ngữ, F8, đổi nguồn và thiết lập chỉ đọc.
 - Sau khi chạy kiểm tra trình chiếu native trên máy có Microsoft Edge, có thể chạy thêm `python -B tests/edge_window_guard_integration.py`. Bài kiểm tra dùng trang cục bộ trong hồ sơ riêng để kiểm tra hình đầu ra và yêu cầu phát âm báo, không gửi phím toàn hệ thống hoặc phát tiếng thật.
 - Đóng gói yêu cầu bằng chứng kiểm tra còn khớp và tạo ZIP portable.
 - Báo cáo/hồ sơ kiểm thử giữ trong thư mục build/artifact cục bộ được bỏ qua, không đưa vào bản phát hành.

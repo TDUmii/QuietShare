@@ -113,7 +113,7 @@ constexpr int SETTINGS_MEETING=345,SETTINGS_DATA=346,SETTINGS_CATEGORY=347,SETTI
 constexpr int SHARE_DISPLAY=381, SHARE_WINDOW=382, SHARE_TAB=383, SHARE_LIST=384,
               SHARE_CONFIRM=385, SHARE_CANCEL=386, SHARE_REFRESH=387, SHARE_HINT=388,
               SHARE_CURRENT_TAB=389;
-constexpr int SOFTWARE_UPDATE=390, SOFTWARE_UPDATE_STATUS=391;
+constexpr int SOFTWARE_UPDATE=390, SOFTWARE_UPDATE_STATUS=391, KEEP_CURSOR_ON_SOURCE=392;
 constexpr UINT UpdateChangedMessage=WM_APP+60;
 constexpr UINT_PTR UPDATE_TIMER=10;
 constexpr UINT UPDATE_INTERVAL=6*60*60*1000;
@@ -124,7 +124,7 @@ const int SettingsCategoryOrder[]={0,1,3,5,6,2,4,7};
 const wchar_t* SettingsCategoryVi[]={L"Giao diện",L"Đọc & tệp",L"Bố cục",L"Trình chiếu",L"Phím tắt",L"Trình duyệt",L"Cuộc họp",L"Dữ liệu"};
 const wchar_t* SettingsCategoryEn[]={L"Appearance",L"Reading & files",L"Workspace",L"Projection",L"Shortcuts",L"Browser",L"Meetings",L"Data"};
 int SettingsCategoryIndex(int id){for(int i=0;i<8;++i)if(SettingsCategoryIds[i]==id)return i;return -1;}
-bool SettingsSwitch(int id){for(int n:{REMEMBER_SIZE,ALLOW_EDIT,TOPMOST,SHOW_ACTIVITY,SHOW_TREE,SHOW_TABS,SHOW_TOOLBAR,SHOW_STATUS,INCLUDE_IGNORED,BROWSER_TOGGLE,POINTER,WRAP,BROWSER_MUTED,BROWSER_CAMERA,BROWSER_MICROPHONE,MEETING_TRANSCRIBE,SCRIPT_TAB_LABELS,BROWSER_TAB_LABELS,PREVIEW_TOGGLE})if(n==id)return true;return false;}
+bool SettingsSwitch(int id){for(int n:{REMEMBER_SIZE,ALLOW_EDIT,TOPMOST,SHOW_ACTIVITY,SHOW_TREE,SHOW_TABS,SHOW_TOOLBAR,SHOW_STATUS,INCLUDE_IGNORED,BROWSER_TOGGLE,POINTER,KEEP_CURSOR_ON_SOURCE,WRAP,BROWSER_MUTED,BROWSER_CAMERA,BROWSER_MICROPHONE,MEETING_TRANSCRIBE,SCRIPT_TAB_LABELS,BROWSER_TAB_LABELS,PREVIEW_TOGGLE})if(n==id)return true;return false;}
 bool settingsAdvanced=false,settingsWide=false;
 WorkspaceProfiles workspaceProfiles;
 int selectedProfile=0;bool profilesUnavailable=false;
@@ -795,10 +795,15 @@ void UpdateProjectionReadout()
         const auto guard=mirror->WindowGuardStatus(english);
         if(!guard.empty())projectionText=guard+L"\r\n"+activeSourceLabel;
         else {
-            projectionText=T(L"Đang chia sẻ: ",L"Sharing: ")+activeSourceLabel+L"\r\n";
+            const bool oneLine=activeSourceCategory==SHARE_DISPLAY&&page==Page::Presentation&&
+                projectionStatusBounds.bottom-projectionStatusBounds.top<S(36);
+            projectionText=oneLine?L"":T(L"Đang chia sẻ: ",L"Sharing: ")+activeSourceLabel+L"\r\n";
             projectionText+=tabProjection.id&&tabProjection.blank?
                 T(L"Đang chờ khung hình của tab…",L"Waiting for a frame from this tab…"):
                 std::to_wstring((int)mirror->Fps())+L" FPS";
+            if(activeSourceCategory==SHARE_DISPLAY&&preferences.keepCursorOnSource)
+                projectionText+=mirror->CursorHeldOnSource()?T(L" · Chuột ở màn nguồn",L" · Mouse on source"):
+                    T(L" · Chưa giữ được chuột",L" · Mouse lock unavailable");
         }
     }
     if(!previewEnabled)projectionText+=T(L"\r\nXem trước: đã tắt",L"\r\nPreview: off");
@@ -1016,6 +1021,14 @@ void UpdateButtons()
     SetTip(MIRROR_ACTION,T(mirror&&mirror->Running()?L"Dừng trình chiếu":L"Bắt đầu trình chiếu",mirror&&mirror->Running()?L"Stop projection":L"Start projection"));
     SetTip(VERIFY_PRIVACY,T(mirror&&mirror->Running()?L"Kiểm tra phiên WGC đang chiếu":L"Kiểm tra WGC",mirror&&mirror->Running()?L"Check the active WGC session":L"Verify WGC privacy"));
     SetWindowTextW(GetDlgItem(window, POINTER),T(mirrorPointer?L"Con trỏ: bật":L"Con trỏ: tắt",mirrorPointer?L"Pointer: on":L"Pointer: off"));
+    if(page==Page::ShareSources)
+        SetWindowTextW(GetDlgItem(window,KEEP_CURSOR_ON_SOURCE),preferences.keepCursorOnSource?
+            T(L"Giữ chuột: Bật",L"Mouse lock: On"):T(L"Giữ chuột: Tắt",L"Mouse lock: Off"));
+    else if(page==Page::Presentation)
+        SetWindowTextW(GetDlgItem(window,KEEP_CURSOR_ON_SOURCE),preferences.keepCursorOnSource?
+            T(L"Thả chuột",L"Release mouse"):T(L"Giữ chuột",L"Lock mouse"));
+    SetTip(KEEP_CURSOR_ON_SOURCE,T(L"Giữ chuột ở màn nguồn khi chia sẻ cả màn hình. QuietShare sẽ nhớ lựa chọn này.",
+                                  L"Keep the mouse on the source when sharing a screen. QuietShare remembers this choice."));
     SetWindowTextW(GetDlgItem(window, RELOAD_FILE),T(L"Tải lại",L"Reload"));
     SetWindowTextW(GetDlgItem(window, KEEP_FILE),T(L"Giữ bản đang xem",L"Keep current preview"));
     SetWindowTextW(GetDlgItem(window, INCLUDE_IGNORED),T(projectTree.IncludeIgnored()?L"Ẩn thư mục nặng / ẩn":L"Hiện thư mục nặng / ẩn",projectTree.IncludeIgnored()?L"Ignore heavy / hidden folders":L"Include heavy / hidden folders"));
@@ -1092,7 +1105,8 @@ void UpdateButtons()
         SetWindowTextW(GetDlgItem(window,TRANSCRIPTION_LANGUAGE),preferences.transcriptionLanguage==1?T(L"Tiếng Anh",L"English"):T(L"Tiếng Việt",L"Vietnamese"));
         for(const auto setting:std::vector<std::pair<int,bool>>{{TOPMOST,topmost},{SHOW_ACTIVITY,activityVisible},{SHOW_TREE,treeVisible},
             {SHOW_TABS,tabsVisible},{SHOW_TOOLBAR,toolbarVisible},{SHOW_STATUS,statusVisible},{INCLUDE_IGNORED,projectTree.IncludeIgnored()},
-            {BROWSER_TOGGLE,browser.Enabled()},{POINTER,mirrorPointer},{WRAP,IsCode()?codeViewer.GetState().wrap:documents.Active().state.wrap},
+            {BROWSER_TOGGLE,browser.Enabled()},{POINTER,mirrorPointer},{KEEP_CURSOR_ON_SOURCE,preferences.keepCursorOnSource},
+            {WRAP,IsCode()?codeViewer.GetState().wrap:documents.Active().state.wrap},
             {BROWSER_MUTED,preferences.browserMuted},{BROWSER_CAMERA,preferences.browserAllowCamera},
             {BROWSER_MICROPHONE,preferences.browserAllowMicrophone},{SCRIPT_TAB_LABELS,preferences.numberedDocumentTabs},
             {BROWSER_TAB_LABELS,preferences.numberedBrowserTabs},{MEETING_TRANSCRIBE,meetingSettings.transcriptionEnabled}}) {
@@ -1481,6 +1495,7 @@ void Layout()
         row(L"Màn hình nguồn",L"Source display",SOURCE_MONITOR,monitorWidth);
         row(L"Màn hình đích",L"Destination",DEST_MONITOR,monitorWidth);
         row(L"Con trỏ khi chiếu",L"Presentation pointer",POINTER);
+        row(L"Giữ chuột ở màn nguồn",L"Keep mouse on source",KEEP_CURSOR_ON_SOURCE);
         row(L"Xem trước luồng đang gửi",L"Outgoing preview",PREVIEW_TOGGLE,132);
         row(L"Tài nguyên",L"Resources",RESOURCE_MODE,std::min(188,right-left-100));
         y+=8;settingsLines.push_back({L"",{S(left),S(y),S(right),S(y+112)},false,-1});y+=122;
@@ -1603,7 +1618,10 @@ void Layout()
         move(SHARE_TAB,contentLeft+2*(third+gap),top,w-2*(third+gap),buttonHeight);
         const int targetY=top+buttonHeight+(roomy?14:6),hintY=targetY+(roomy?46:38);
         move(DEST_MONITOR,contentLeft,targetY,w,196);
-        move(SHARE_HINT,contentLeft,hintY,w,40);
+        const bool mouseOption=sourceCategory==SHARE_DISPLAY&&!masked&&!cloned&&topologyKnown&&privacy.applied;
+        const int mouseWidth=w>=460?124:112;
+        move(SHARE_HINT,contentLeft,hintY,mouseOption?w-mouseWidth-gap:w,40);
+        if(mouseOption)move(KEEP_CURSOR_ON_SOURCE,contentRight-mouseWidth,hintY,mouseWidth,buttonHeight);
         const int listY=hintY+(roomy?44:40),footerY=bottom-buttonHeight-(roomy?10:2);
         if(!masked&&privacy.applied&&topologyKnown&&!cloned&&(sourceCategory!=SHARE_TAB||!Blocked()))
             move(SHARE_LIST,contentLeft,listY,w,std::max(24,footerY-listY-(roomy?12:6)));
@@ -1648,7 +1666,11 @@ void Layout()
         previewBounds={S(contentLeft+(w-pw)/2),S(frameY),S(contentLeft+(w+pw)/2),S(frameY+ph)};
         const bool showPreview=!recoveryVisible&&ph>=48&&!Blocked();
         if(showPreview){MoveWindow(projectionPreview,previewBounds.left,previewBounds.top,previewBounds.right-previewBounds.left,previewBounds.bottom-previewBounds.top,FALSE);reveal(projectionPreview);}
-        projectionStatusBounds={S(contentLeft),S(showPreview?previewTop+maxHeight+statusGap:previewTop),S(contentRight),S(actionsY)};
+        const int statusTop=showPreview?previewTop+maxHeight+statusGap:previewTop;
+        const int mouseHeight=std::min(buttonHeight,actionsY-statusTop),mouseWidth=w>=460?124:112;
+        const bool mouseOption=mirror&&mirror->Running()&&activeSourceCategory==SHARE_DISPLAY&&!recoveryVisible&&mouseHeight>=20;
+        if(mouseOption)move(KEEP_CURSOR_ON_SOURCE,contentRight-mouseWidth,statusTop,mouseWidth,mouseHeight);
+        projectionStatusBounds={S(contentLeft),S(statusTop),S(mouseOption?contentRight-mouseWidth-gap:contentRight),S(actionsY)};
         MoveWindow(GetDlgItem(window,PROJECTION_STATUS),projectionStatusBounds.left,projectionStatusBounds.top,projectionStatusBounds.right-projectionStatusBounds.left,projectionStatusBounds.bottom-projectionStatusBounds.top,FALSE);
         reveal(GetDlgItem(window,PROJECTION_STATUS));
     }
@@ -2665,7 +2687,9 @@ void UpdateSharePicker()
     EnableWindow(GetDlgItem(window,SHARE_CONFIRM),canConfirm);
     EnableWindow(GetDlgItem(window,SHARE_REFRESH),canList);
     const wchar_t *hint=sourceCategory==SHARE_DISPLAY?
-        T(L"Chọn màn hình đang mở QuietShare.",L"Choose the screen that contains QuietShare."):
+        (preferences.keepCursorOnSource?
+            T(L"Chọn màn có QuietShare. Chuột sẽ ở lại màn này.",L"Choose the QuietShare screen. The mouse will stay on it."):
+            T(L"Chọn màn có QuietShare. Chuột có thể sang màn khác.",L"Choose the QuietShare screen. The mouse can cross screens.")):
         sourceCategory==SHARE_WINDOW?
         T(L"Nếu thu nhỏ cửa sổ đang chia sẻ, bạn sẽ nghe âm báo và cửa sổ tự hiện lại.",
           L"If you minimize the shared window, an alert sounds and the window reopens."):
@@ -3329,7 +3353,7 @@ void DrawButtonContents(DRAWITEMSTRUCT *item)
     if(page==Page::Settings && SettingsSwitch(item->CtlID)) {
         const int id=item->CtlID;const bool value=id==REMEMBER_SIZE?preferences.rememberWindowSize:id==ALLOW_EDIT?preferences.allowFileEditing:id==TOPMOST?topmost:id==SHOW_ACTIVITY?activityVisible:id==SHOW_TREE?treeVisible:
             id==SHOW_TABS?tabsVisible:id==SHOW_TOOLBAR?toolbarVisible:id==SHOW_STATUS?statusVisible:id==INCLUDE_IGNORED?projectTree.IncludeIgnored():
-            id==BROWSER_TOGGLE?browser.Enabled():id==POINTER?mirrorPointer:id==BROWSER_MUTED?preferences.browserMuted:
+            id==BROWSER_TOGGLE?browser.Enabled():id==POINTER?mirrorPointer:id==KEEP_CURSOR_ON_SOURCE?preferences.keepCursorOnSource:id==BROWSER_MUTED?preferences.browserMuted:
             id==BROWSER_CAMERA?preferences.browserAllowCamera:id==BROWSER_MICROPHONE?preferences.browserAllowMicrophone:id==MEETING_TRANSCRIBE?meetingSettings.transcriptionEnabled:
             id==SCRIPT_TAB_LABELS?preferences.numberedDocumentTabs:id==BROWSER_TAB_LABELS?preferences.numberedBrowserTabs:id==PREVIEW_TOGGLE?previewEnabled:IsCode()?codeViewer.GetState().wrap:documents.Active().state.wrap;
         const bool disabled=item->itemState&ODS_DISABLED,hover=hoveredButton==item->hwndItem;
@@ -3770,6 +3794,8 @@ bool CompactFits()
     std::vector<HWND> children=buttons;
     if(page==Page::Home)children.push_back(homeVersion);
     if(page==Page::Presentation)for(HWND child:{sourceMonitor,destinationMonitor,projectionPreview})children.push_back(child);
+    // SHARE_HINT and the cursor toggle are already in the buttons collection.
+    if(page==Page::ShareSources)for(HWND child:{destinationMonitor,shareList})children.push_back(child);
     if(page==Page::Browser){children.push_back(webAddress);if(browser.Enabled()&&tabsVisible)children.push_back(browserTabBar.Window());}
     if(page==Page::Settings)for(HWND control:{sizeInput,opacityInput,iconSizeInput,sourceMonitor,destinationMonitor,settingsScroll})children.push_back(control);
     for (HWND child : children)
@@ -4230,7 +4256,15 @@ void QaTick()
             SendMessageW(window,WM_COMMAND,LANGUAGE,0);Capture(L"presentation-en.bmp");
             SendMessageW(window,WM_COMMAND,LANGUAGE,0);
             if(qaVisual){
-                OpenSharePicker(0);Capture(L"share-sources.bmp");CloseSharePicker(false);
+                OpenSharePicker(0);Capture(L"share-sources.bmp");
+                qaV04=CompactFits()&&qaV04;
+                SetWindowPos(window,nullptr,0,0,S(430),S(320),SWP_NOMOVE|SWP_NOZORDER|SWP_NOACTIVATE);Layout();
+                Capture(L"share-sources-minimum.bmp");qaV04=CompactFits()&&qaV04;
+                SendMessageW(window,WM_COMMAND,LANGUAGE,0);Capture(L"share-sources-minimum-en.bmp");
+                qaV04=CompactFits()&&qaV04;
+                SendMessageW(window,WM_COMMAND,LANGUAGE,0);
+                SetWindowPos(window,nullptr,0,0,S(840),S(560),SWP_NOMOVE|SWP_NOZORDER|SWP_NOACTIVATE);
+                CloseSharePicker(false);
                 OpenQuick();Capture(L"quick-switch.bmp");OpenQuick(true);Capture(L"presentation-sets.bmp");
                 page=Page::Presentation;Layout();
                 SetWindowPos(window,nullptr,0,0,S(430),S(320),SWP_NOMOVE|SWP_NOZORDER|SWP_NOACTIVATE);Layout();Capture(L"presentation-minimum.bmp");
@@ -4457,6 +4491,7 @@ LRESULT CALLBACK Proc(HWND h, UINT message, WPARAM wp, LPARAM lp)
         if(!LoadCodicons(instance))return -1;
         window = h;
         mirror=std::make_unique<MirrorController>();mirror->SetResourceMode(resourceMode);
+        mirror->SetKeepCursorOnSource(preferences.keepCursorOnSource);
         if(!qa){mirror->SetDiagnosticPath(dataDir+L"\\projection-stop.json");browser.SetDiagnosticPath(dataDir+L"\\browser-fault.dat");pdfViewer.SetDiagnosticPath(dataDir+L"\\viewer-errors.dat");}
         privacy = ApplyPrivacy(h);
         topologyKnown = TryGetDisplayCloned(cloned);
@@ -4472,7 +4507,8 @@ LRESULT CALLBACK Proc(HWND h, UINT message, WPARAM wp, LPARAM lp)
             {OPEN_FOLDER,L"Mở dự án"},{OVERFLOW,L"Thêm"},{FIND,L"Tìm"},{FIND_PREV,L"Trước"},
             {FIND_NEXT,L"Sau"},{FIND_CLOSE,L"Đóng"},{PDF_PREV,L"Trang trước"},{PDF_NEXT,L"Trang sau"},{PDF_PAGE,L""},
             {HOME_PREVIEW,L"Trình chiếu"},{NAV_PRESENTATION,L"Trình chiếu"},{VERIFY_PRIVACY,L"Kiểm tra WGC"},{MIRROR_START,L"Bắt đầu"},
-            {MIRROR_STOP,L"Dừng"},{POINTER,L"Con trỏ"},{RELOAD_FILE,L"Tải lại"},{KEEP_FILE,L"Giữ bản đang xem"},
+            {MIRROR_STOP,L"Dừng"},{POINTER,L"Con trỏ"},{KEEP_CURSOR_ON_SOURCE,L"Giữ chuột ở màn nguồn"},
+            {RELOAD_FILE,L"Tải lại"},{KEEP_FILE,L"Giữ bản đang xem"},
             {INCLUDE_IGNORED,L"Hiện thư mục đang bỏ qua"},{NAV_BROWSER,L"Trình duyệt"},{BROWSER_TOGGLE,L"Bật trình duyệt"},
             {WEB_BACK,L"Quay lại"},{WEB_FORWARD,L"Tiến tới"},{WEB_RELOAD,L"Tải lại"},{WEB_AUDIO,L"Âm thanh web"},{WEB_GO,L"Mở"},{WEB_MENU,L"Menu trình duyệt"},
             {WEB_ZOOM_OUT,L"−"},{WEB_ZOOM_RESET,L"100%"},{WEB_ZOOM_IN,L"+"},{WEB_NEW_TAB,L"Tab web mới"},{RESOURCE_MODE,L"Hiệu năng · 60 FPS"},
@@ -5366,6 +5402,19 @@ LRESULT CALLBACK Proc(HWND h, UINT message, WPARAM wp, LPARAM lp)
             if(page==Page::ShareSources)CloseSharePicker(false);
             ClearProjectionStoppedNotice();shareStopReason.clear();documentHost.Hide();if(mirror)mirror->Stop();ResetTabProjection();Layout();break;
         case POINTER:mirrorPointer=!mirrorPointer;UpdateButtons();break;
+        case KEEP_CURSOR_ON_SOURCE: {
+            auto candidate=preferences;
+            candidate.keepCursorOnSource=!candidate.keepCursorOnSource;
+            if(!StorePreferences(candidate)) {
+                // Even when the profile is read-only, the user must be able
+                // to release the mouse without interrupting the presentation.
+                preferences.keepCursorOnSource=candidate.keepCursorOnSource;
+                preferenceError=T(L"Đã đổi cách giữ chuột cho lần mở này. Không lưu được thiết lập.",
+                                  L"The mouse setting changed for this session only. Could not save it.");
+            }
+            if(mirror)mirror->SetKeepCursorOnSource(preferences.keepCursorOnSource);
+            Layout();break;
+        }
         case OPEN_FOLDER:ChooseFolder();break;
         case OVERFLOW:OverflowMenu();break;
         case FIND:if(page==Page::Meeting){if(!Blocked()){meetingView=0;Layout();SetFocus(meetingSearch);}}else if(!Blocked()&&!IsImage()&&!reloadPending){findVisible=true;Layout();SetFocus(findInput);}break;
@@ -5424,6 +5473,18 @@ LRESULT CALLBACK Proc(HWND h, UINT message, WPARAM wp, LPARAM lp)
             english = !english;
             UpdateProjectionNoticeCaption();
             labeledWindowMonitor=nullptr;UpdateMonitorLabels();
+            if(page==Page::ShareSources&&sourceCategory==SHARE_DISPLAY&&!confirmingSource) {
+                const int selected=ShareSelection();
+                const auto id=selected>=0?shareSources[selected].monitorId:std::wstring{};
+                FillShareSources();
+                if(!id.empty())for(size_t i=0;i<shareSources.size();++i)if(shareSources[i].monitorId==id) {
+                    SendMessageW(shareList,LB_SETCURSEL,i,0);break;
+                }
+            }
+            if(mirror&&mirror->Running()&&activeSourceCategory==SHARE_DISPLAY) {
+                const auto source=SelectedMonitor(sourceMonitor);
+                for(const auto &monitor:monitors)if(monitor.stableId==source)activeSourceLabel=ShareDisplayName(monitor);
+            }
             Layout();
             break;
         case RESET_ZOOM:
@@ -5564,6 +5625,9 @@ LRESULT CALLBACK Proc(HWND h, UINT message, WPARAM wp, LPARAM lp)
         shuttingDown=true;if(mirror)mirror->Stop();DestroyWindow(h);
         return 0;
     }
+    case WM_ENDSESSION:
+        if(wp&&mirror)mirror->Stop();
+        break;
     case WM_DESTROY:
         shuttingDown=true;
         KillTimer(h,UPDATE_TIMER);softwareUpdater.Shutdown();

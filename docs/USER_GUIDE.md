@@ -250,9 +250,11 @@ v0.26.2 xử lý cửa sổ ngoài khi Windows báo có khung hình mới, đi�
 ## Choose what to share / Chọn nội dung chia sẻ
 
 - Open **Presentation > Choose source**, pick a screen, application window or QuietShare web tab and confirm with **Share**. Choose a target display in Windows Extend mode.
+- **Screen** keeps the mouse on the source display by default. Select **Release mouse** or **Lock mouse** during projection, or change **Settings > Projection > Keep mouse on source**. This choice persists. **Presentation pointer** separately controls the pointer in the outgoing picture.
 - Use **Change source** during a session. For a browser tab, open its browser menu and select **Share this tab**. The tab marked **Sharing** stays on the audience display while you browse other tabs.
 
 - Vào **Trình chiếu > Chọn nguồn**, chọn một màn hình, cửa sổ ứng dụng hoặc tab web trong QuietShare, rồi bấm **Chia sẻ**. Chọn màn đích trong chế độ Windows Extend.
+- Khi chia sẻ **Màn hình**, mặc định chuột ở lại màn nguồn. Bấm **Thả chuột** hoặc **Giữ chuột** khi đang chiếu, hoặc đổi tại **Cài đặt > Trình chiếu > Giữ chuột ở màn nguồn**. QuietShare nhớ lựa chọn này. **Con trỏ khi chiếu** điều khiển riêng việc hiện con trỏ cho người xem.
 - Dùng **Đổi nguồn** khi đang chiếu. Để chuyển nhanh sang tab web, mở tab đó, chọn **Chia sẻ tab này** trong menu trình duyệt và xác nhận. Tab có nhãn **Đang chia sẻ** tiếp tục phát khi bạn xem tab khác.
 
 ## Optional reading panels / Vùng đọc tùy chọn

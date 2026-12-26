@@ -17,6 +17,14 @@ U.CreateWindowExW.argtypes=[api.wintypes.DWORD,ctypes.c_wchar_p,ctypes.c_wchar_p
                            api.wintypes.HWND,api.wintypes.HMENU,api.wintypes.HINSTANCE,ctypes.c_void_p]
 U.CreateWindowExW.restype=api.wintypes.HWND
 U.DestroyWindow.argtypes=[api.wintypes.HWND]
+U.GetClipCursor.argtypes=[ctypes.POINTER(api.wintypes.RECT)]
+U.GetClipCursor.restype=api.wintypes.BOOL
+
+def mouse_bounds():
+    bounds=api.wintypes.RECT()
+    if not U.GetClipCursor(ctypes.byref(bounds)):
+        raise ctypes.WinError(ctypes.get_last_error())
+    return bounds.left,bounds.top,bounds.right,bounds.bottom
 
 def main():
     checks=[];process=None;window=None
@@ -52,6 +60,7 @@ def main():
         time.sleep(.15)
     try:
         check('personal application session is untouched',not api.native.app_windows())
+        original_clip=mouse_bounds()
         launch();data=profile/'QuietShare'
         first=root/'chapter-one.txt';first.write_text('First document\n'+'line\n'*120,encoding='utf-8')
         second=root/'chapter-two.py';second.write_text('value = 2\n',encoding='utf-8')
@@ -122,13 +131,38 @@ def main():
         cmd(381)
         check('screen picker lists the enumerated displays except the active target',
               send(ctl(384),0x18B)==q(30)-(q(30)>1))
+        check('screen picker announces default cursor confinement in Vietnamese',
+              api.visible(ctl(392)) and 'ở lại' in api.native.control_text(ctl(388)) and api.native.control_text(ctl(392))=='Giữ chuột: Bật')
+        check('mouse button fits between hint and list',
+              api.rect(ctl(388),window)[2]<=api.rect(ctl(392),window)[0] and api.rect(ctl(392),window)[3]<=api.rect(ctl(384),window)[1])
+        cmd(107)
+        screen_label=ctypes.create_unicode_buffer(256)
+        send(ctl(384),0x189,0,ctypes.addressof(screen_label))  # LB_GETTEXT, display rows only
+        check('screen picker and mouse control support English',
+              'mouse will stay' in api.native.control_text(ctl(388)) and api.native.control_text(ctl(392))=='Mouse lock: On'
+              and screen_label.value.startswith('Display '))
+        for width,height in ((430,320),(540,420),(800,680)):
+            U.SetWindowPos(window,None,0,0,round(width*scale),round(height*scale),0x16)
+            hint,button,listing=[api.rect(ctl(n),window) for n in (388,392,384)]
+            check(f'screen lock remains reachable at {width}x{height}',api.visible(ctl(392))
+                  and hint[2]<=button[0] and button[3]<=listing[1] and button[2]<=listing[2])
+        cmd(107)
         check('selecting a screen alone does not start output',
               select_source(0)==0 and U.IsWindowEnabled(ctl(385)) and q(25)==0 and q(71)==preview_before)
+        cmd(107);cmd(107)
+        check('translating the screen list preserves only the chosen display',
+              send(ctl(384),0x188)==0 and U.IsWindowEnabled(ctl(385)) and not q(25) and mouse_bounds()==original_clip)
+        cmd(392)
+        check('opt-out preserves selection and changes no desktop bounds before Share',
+              api.native.control_text(ctl(392))=='Giữ chuột: Tắt' and 'sang màn khác' in api.native.control_text(ctl(388))
+              and U.IsWindowEnabled(ctl(385)) and q(25)==0 and mouse_bounds()==original_clip)
         cmd(386)
         check('cancelling a selected source produces no output',
               not api.visible(ctl(384)) and q(25)==0 and q(71)==preview_before)
         cmd(141)
         check('reopening the picker requires fresh consent',not U.IsWindowEnabled(ctl(385)))
+        check('reopening the picker retains the opt-out',api.native.control_text(ctl(392))=='Giữ chuột: Tắt')
+        cmd(392)
         cmd(381)
         select_source(0)
         # Make the window category deterministic without inspecting other apps'
@@ -140,6 +174,7 @@ def main():
             U.ShowWindow(sample,4)
             cmd(382)
             check('switching to windows requires an explicit selection',not U.IsWindowEnabled(ctl(385)))
+            check('window shares do not expose a screen lock',not api.visible(ctl(392)))
             hint=api.native.control_text(ctl(388))
             check('window picker explains the alert and restore before confirmation',
                   api.visible(ctl(388)) and 'âm báo' in hint and 'hiện lại' in hint)
@@ -154,6 +189,7 @@ def main():
             U.DestroyWindow(sample)
         cmd(383)
         check('switching to browser tabs requires an explicit selection',not U.IsWindowEnabled(ctl(385)))
+        check('tab share picker hides the mouse lock',not api.visible(ctl(392)))
         check('built-in tabs have no external window warning','âm báo' not in api.native.control_text(ctl(388)))
         cmd(381)
         check('returning to screens clears the previous selection',not U.IsWindowEnabled(ctl(385)))
@@ -167,11 +203,29 @@ def main():
             check('failed Start opens the actionable diagnostic board',
                   api.wait_for(lambda:api.visible(ctl(291)) and 'QS-P001' in api.native.control_text(ctl(293)),10))
             cmd(291);check('error recovery names Extend','Extend' in api.native.control_text(ctl(293)))
+            check('failed single-screen share does not confine the cursor',mouse_bounds()==original_clip and not q(25))
         else:
             cmd(386)
+        cmd(203)
+        pointer=api.native.control_text(ctl(143))
+        check('projection settings show the separate enabled source mouse switch',
+              api.visible(ctl(392)) and 'Giữ chuột ở màn nguồn' in api.native.control_text(ctl(392))
+              and 'Bật' in api.native.control_text(ctl(392)))
+        cmd(392)
+        check('switch does not change captured pointer visibility or idle desktop',
+              'Tắt' in api.native.control_text(ctl(392)) and api.native.control_text(ctl(143))==pointer and mouse_bounds()==original_clip)
+        cmd(143)
+        check('changing pointer visibility cannot re-enable confinement',
+              'Tắt' in api.native.control_text(ctl(392)) and api.native.control_text(ctl(143))!=pointer)
+        cmd(143)
         U.PostMessageW(window,0x10,0,0);process.wait(timeout=10);check('owned app exits cleanly',process.returncode==0);process=None
         corrupt=encrypted[:len(encrypted)//2];(data/'presentations.dpapi').write_bytes(corrupt)
-        launch();cmd(285)
+        launch();cmd(203)
+        check('shipping restart restores mouse opt-out without changing the desktop',
+              'Tắt' in api.native.control_text(ctl(392)) and mouse_bounds()==original_clip)
+        cmd(392)
+        check('mouse guard can be restored after restart','Bật' in api.native.control_text(ctl(392)) and not q(25))
+        cmd(285)
         check('unreadable library reports a handbook code','QS-W001' in api.native.control_text(ctl(294)))
         check('unreadable library disables replacement',not U.IsWindowEnabled(ctl(287)))
         cmd(287);check('unreadable library is preserved byte for byte',(data/'presentations.dpapi').read_bytes()==corrupt)

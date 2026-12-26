@@ -69,7 +69,10 @@ def run_profile(edge, mode, work):
     statusLabel();
     document.addEventListener("visibilitychange", statusLabel);
     </script>""", encoding="utf-8")
+    # Keep this isolated browser on the PID we launch. Newer Edge versions
+    # otherwise relaunch and leave the test watching the short-lived parent.
     arguments = [str(edge), "--user-data-dir=" + str(work / "profile"), "--no-first-run",
+                 "--edge-skip-compat-layer-relaunch",
                  "--no-default-browser-check", "--disable-background-mode", "--disable-sync",
                  "--disable-features=msEdgeFirstRunExperience", "--disable-extensions"]
     if mode == "fullscreen":

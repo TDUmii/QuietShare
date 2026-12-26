@@ -90,13 +90,13 @@ def main():
         history=(data/'recent.dpapi').read_bytes()
         toggle=USER32.GetDlgItem(window,279)
         send(toggle,0x00F5) # BM_CLICK exercises the visible Home toggle.
-        check('Home toggle selects monochrome light',struct.unpack('<35I',(data/'preferences.dat').read_bytes())[31]==1)
+        check('Home toggle selects monochrome light',struct.unpack('<36I',(data/'preferences.dat').read_bytes())[31]==1)
         check('theme toggle preserves real recent history and source',api.native.control_text(USER32.GetDlgItem(window,400))==first.name
               and (data/'recent.dpapi').read_bytes()==history and first.read_bytes()==b'xvalue = 1\n')
         command(120)
         check('light theme preserves unsaved code and caret',send(code,2006)==len(b'xyvalue = 1\n') and send(code,2008)==2 and send(code,2159)==1 and send(code,2482,32)==0xF8FAFA)
         command(122);send(toggle,0x00F5)
-        check('Home toggle restores monochrome dark',struct.unpack('<35I',(data/'preferences.dat').read_bytes())[31]==0
+        check('Home toggle restores monochrome dark',struct.unpack('<36I',(data/'preferences.dat').read_bytes())[31]==0
               and (data/'recent.dpapi').read_bytes()==history and api.native.control_text(USER32.GetDlgItem(window,400))==first.name)
         command(120)
         for destination,label in ((154,'browser'),(122,'Home'),(123,'Settings')):
@@ -168,7 +168,7 @@ def main():
             command(1000+theme_id)
             line=send(editor,0xCE);first_char=send(editor,0xBB,line);next_char=send(editor,0xBB,line+1)
             check(f'theme {theme_id} preserves long script and reading anchor',api.native.control_text(editor)==original_script and first_char<=anchor and (next_char<0 or anchor<next_char))
-            check(f'theme {theme_id} persists bounded preference',struct.unpack('<35I',(data/'preferences.dat').read_bytes())[31]==theme_id)
+            check(f'theme {theme_id} persists bounded preference',struct.unpack('<36I',(data/'preferences.dat').read_bytes())[31]==theme_id)
         command(1000)
         command(108)
         check('long script formatting preserves all text',api.native.control_text(editor)==original_script)

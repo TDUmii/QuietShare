@@ -21,7 +21,8 @@ bool Equal(const Preferences& a,const Preferences& b)
     return a.themeId==b.themeId&&a.shortcuts==b.shortcuts&&a.opacityPercent==b.opacityPercent&&a.textWeight==b.textWeight&&
         a.iconSize==b.iconSize&&a.browserMuted==b.browserMuted&&a.browserAllowCamera==b.browserAllowCamera&&
         a.browserAllowMicrophone==b.browserAllowMicrophone&&a.rememberWindowSize==b.rememberWindowSize&&a.allowFileEditing==b.allowFileEditing&&
-        a.transcriptionLanguage==b.transcriptionLanguage&&a.numberedDocumentTabs==b.numberedDocumentTabs&&a.numberedBrowserTabs==b.numberedBrowserTabs;
+        a.transcriptionLanguage==b.transcriptionLanguage&&a.numberedDocumentTabs==b.numberedDocumentTabs&&a.numberedBrowserTabs==b.numberedBrowserTabs&&
+        a.keepCursorOnSource==b.keepCursorOnSource;
 }
 bool Put(const std::wstring& path,const void* bytes,DWORD length)
 {
@@ -53,6 +54,8 @@ int wmain()
         !defaults.browserAllowCamera&&!defaults.browserAllowMicrophone&&defaults.transcriptionLanguage==0&&
         !defaults.numberedDocumentTabs&&!defaults.numberedBrowserTabs);
     auto edited=defaults;edited.opacityPercent=40;edited.textWeight=600;edited.iconSize=24;
+    check("screenCursorGuardEnabledByDefault",defaults.keepCursorOnSource);
+    edited.keepCursorOnSource=false;
     check("workspaceDefaultsEnabled",defaults.rememberWindowSize&&defaults.allowFileEditing);
     edited.rememberWindowSize=false;edited.allowFileEditing=false;
     edited.browserMuted=true;edited.browserAllowCamera=true;edited.browserAllowMicrophone=true;
@@ -101,7 +104,7 @@ int wmain()
     check("missingFileLeavesCallerUnchanged",!LoadPreferences(directory,loaded)&&Equal(loaded,defaults));
     check("preferencesSavedAtomically",SavePreferences(directory,edited)&&GetFileAttributesW((path+L".tmp").c_str())==INVALID_FILE_ATTRIBUTES);
     WIN32_FILE_ATTRIBUTE_DATA info{};
-    check("recordIsBoundedAndFixed",GetFileAttributesExW(path.c_str(),GetFileExInfoStandard,&info)&&info.nFileSizeLow==140&&info.nFileSizeHigh==0);
+    check("recordIsBoundedAndFixed",GetFileAttributesExW(path.c_str(),GetFileExInfoStandard,&info)&&info.nFileSizeLow==144&&info.nFileSizeHigh==0);
     check("settingsRoundTrip",LoadPreferences(directory,loaded)&&Equal(loaded,edited));
     bool independentBrowserOptions=true;
     for(unsigned options=0;options<8;++options) {
@@ -129,6 +132,23 @@ int wmain()
     for(unsigned i=0;i<PreferenceCommandCount;++i){currentRecord[5+i*2]=defaults.shortcuts[i].key;currentRecord[6+i*2]=defaults.shortcuts[i].modifiers;}
     currentRecord[25]=16;currentRecord[26]=1;currentRecord[27]=1;currentRecord[28]=1;currentRecord[29]=1;currentRecord[30]=1;
     currentRecord[31]=0;currentRecord[32]=0;currentRecord[33]=1;currentRecord[34]=1;
+    loaded=edited;
+    check("v5PreservesExistingSettingsAndDefaultsMouseGuardOn",Put(path,currentRecord.data(),sizeof(currentRecord))&&
+        LoadPreferences(directory,loaded)&&loaded.keepCursorOnSource&&loaded.numberedBrowserTabs&&loaded.numberedDocumentTabs&&
+        loaded.browserAllowCamera&&loaded.browserAllowMicrophone&&loaded.browserMuted&&loaded.shortcuts==defaults.shortcuts);
+    std::array<DWORD,36> v6{};
+    std::copy(currentRecord.begin(),currentRecord.end(),v6.begin());
+    v6[1]=6;
+    for(DWORD enabled:{0u,1u}){
+        v6[35]=enabled;
+        check(enabled?"v6StoresEnabledCursorGuard":"v6StoresDisabledCursorGuard",
+              Put(path,v6.data(),sizeof(v6))&&LoadPreferences(directory,loaded)&&loaded.keepCursorOnSource==(enabled!=0));
+    }
+    loaded=edited;v6[35]=2;
+    check("invalidMouseGuardValueKeepsCaller",Put(path,v6.data(),sizeof(v6))&&!LoadPreferences(directory,loaded)&&Equal(loaded,edited));
+    check("truncatedV6DoesNotLoadAsV5",Put(path,v6.data(),sizeof(currentRecord))&&!LoadPreferences(directory,loaded)&&Equal(loaded,edited));
+    v6[1]=5;
+    check("oversizedV5DoesNotLoadAsV6",Put(path,v6.data(),sizeof(v6))&&!LoadPreferences(directory,loaded)&&Equal(loaded,edited));
     auto corruptCurrent=[&](const char* name,unsigned index,DWORD value){currentRecord[index]=value;loaded=edited;
         check(name,Put(path,currentRecord.data(),sizeof(currentRecord))&&!LoadPreferences(directory,loaded)&&Equal(loaded,edited));
         currentRecord[index]=(index==32?0:(index==33||index==34?1:currentRecord[index]));};
@@ -181,12 +201,12 @@ int wmain()
         static_cast<DWORD>(edited.opacityPercent),static_cast<DWORD>(edited.textWeight)}};
     for(unsigned i=0;i<PreferenceCommandCount;++i){legacyRecord[5+i*2]=edited.shortcuts[i].key;legacyRecord[6+i*2]=edited.shortcuts[i].modifiers;}
     auto migrated=edited;migrated.rememberWindowSize=true;migrated.allowFileEditing=true;migrated.iconSize=16;migrated.browserMuted=false;migrated.browserAllowCamera=false;migrated.browserAllowMicrophone=false;
-    migrated.transcriptionLanguage=0;migrated.numberedDocumentTabs=false;migrated.numberedBrowserTabs=false;
+    migrated.transcriptionLanguage=0;migrated.numberedDocumentTabs=false;migrated.numberedBrowserTabs=false;migrated.keepCursorOnSource=true;
     loaded=edited;
     check("legacySettingsPreserveAppearanceAndShortcutsWithNewDefaults",Put(path,legacyRecord.data(),sizeof(legacyRecord))&&
         LoadPreferences(directory,loaded)&&Equal(loaded,migrated));
     check("legacySettingsUpgradeToCurrentRecordOnSave",SavePreferences(directory,loaded)&&
-        GetFileAttributesExW(path.c_str(),GetFileExInfoStandard,&info)&&info.nFileSizeLow==140&&info.nFileSizeHigh==0&&
+        GetFileAttributesExW(path.c_str(),GetFileExInfoStandard,&info)&&info.nFileSizeLow==144&&info.nFileSizeHigh==0&&
         LoadPreferences(directory,loaded)&&Equal(loaded,migrated));
     legacyRecord[1]=2;loaded=edited;
     check("currentVersionWithLegacyRecordSizeRejected",Put(path,legacyRecord.data(),sizeof(legacyRecord))&&

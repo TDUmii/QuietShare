@@ -323,7 +323,7 @@ def main():
         check("themeReturnsToMonochromeDarkWithoutRestart",native.control_text(control(255))=='Đơn sắc tối')
         check("fontSliderRemoved", not control(130))
         identifiers = (106, 107, 163, 108, 104, 146, 181, 151, 182, 183, 184,
-                       185, 152, 155, 160, 161, 143, 187, 189, 200, 201, 202,
+                       185, 152, 155, 160, 161, 143, 392, 187, 189, 200, 201, 202,
                        203, 204, 205, 206, 207, *range(220, 230), *range(240, 249),
                        *range(249, 269))
         unstable = [identifier for identifier in identifiers if not control(identifier) or
@@ -702,7 +702,7 @@ def main():
               and native.control_text(control(146)) != before)
         command(146)
         check("scriptWrapRestoresInSettings", native.control_text(control(146)) == before)
-        for identifier, label, tab in ((106, "topmost", 0), (152, "ignoredFolders", 2), (143, "pointer", 3)):
+        for identifier, label, tab in ((106, "topmost", 0), (152, "ignoredFolders", 2), (143, "pointer", 3), (392, "keepMouseOnSource", 3)):
             category(tab)
             before = native.control_text(control(identifier))
             command(identifier)

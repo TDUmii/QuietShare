@@ -8,7 +8,7 @@ import shutil
 import subprocess
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = '0.26.5'
+VERSION = '0.26.6'
 
 def sha256(path):
     return hashlib.sha256((ROOT / path).read_bytes()).hexdigest()
@@ -84,6 +84,24 @@ def historical_summary(history):
             f"The {len(cdp['cases'])} Chromium screenshot responses from synthetic pages matched over {cdp['totalPixels']:,} decoded pixels.")
     return '\n\n'.join(lines) if history else ''
 
+def current_cursor_ui():
+    """Keep this single-display fixture separate from the shipping EXE suite."""
+    try:
+        receipt = read('qa-cursor-ui/result.json')
+        paths = ('src/main.cpp', 'src/Mirror.cpp', 'src/Mirror.h', 'src/Preferences.h',
+                 'tests/mirror_cursor_guard_regression.cpp', 'tests/cursor_ui_integration.py', 'tests/run-cursor-ui.ps1')
+        if (receipt['sourceSha256'] != {name: sha256(name) for name in paths}
+                or receipt['fixtureSha256'] != sha256('artifacts/qa-cursor-ui/QuietShare-Cursor-UI-Test.exe')
+                or not receipt['syntheticOutput'] or not receipt['syntheticClipApi'] or receipt['physicalTwoDisplayTest']
+                or receipt['failed'] or receipt['passed'] < 56 or receipt['passed'] != len(receipt['checks'])
+                or not all(receipt['checks'].values())):
+            return None
+        return {'includedInCurrentCounts': False, 'passed': receipt['passed'],
+                'reportSha256': sha256('artifacts/qa-cursor-ui/result.json'), 'checks': receipt['checks']}
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
 def current_edge_guard():
     """Include the optional live test only when it matches this exact build."""
     try:
@@ -128,6 +146,7 @@ def main():
     handoff = read('update-handoff.json')
     history = historical_evidence()
     edge_guard = current_edge_guard()
+    cursor_ui = current_cursor_ui()
     wake = read('qa-frame-wake/frame-wake-regression.json')
     wake_binding = read('qa-frame-wake/frame-wake-source.json')
     decoder = read('qa-tab-decoder/tab-decoder-regression.json')
@@ -136,6 +155,10 @@ def main():
     scrollbar = read('scrollbar-check.json')
     local_ui = read('local-qa-report.json')
     guard = read('qa-mirror-window-guard/mirror-window-guard-regression.json')
+    cursor = read('qa-mirror/mirror-cursor-guard-regression.json')
+    assert cursor['syntheticClipApi'] and not cursor['physicalTwoDisplayTest']
+    assert cursor['passed'] >= 109 and not cursor['failed']
+    assert any(item['name'].startswith('live switch to tab') and item['passed'] for item in cursor['checks'])
     newtab = read('qa-browser-newtab/browser-newtab-fixture.json')
     actual_hash = sha256('dist/QuietShare.exe')
     qa_hash = sha256('build/QuietShare-QA.exe')
@@ -200,6 +223,7 @@ def main():
         ('qa-workspace', 'workspace-regression', 'workspace_regression.cpp'),
         ('qa-mirror', 'mirror-regression', 'mirror_regression.cpp'),
         ('qa-mirror', 'mirror-render-regression', 'mirror_render_regression.cpp'),
+        ('qa-mirror', 'mirror-cursor-guard-regression', 'mirror_cursor_guard_regression.cpp'),
         ('qa-frame-wake','frame-wake-regression','frame_wake_regression.cpp'),
         ('qa-mirror-window-guard', 'mirror-window-guard-regression', 'mirror_window_guard_regression.cpp'),
         ('qa-projection-notice', 'projection-notice-regression', 'projection_notice_regression.cpp'),
@@ -233,6 +257,7 @@ def main():
         ('Scintilla / Lexilla / PDFium','qa-viewers/viewer-regression.json'),
         ('WGC / canary / cancellation','qa-mirror/mirror-regression.json'),
         ('D3D11 production renderer / WARP','qa-mirror/mirror-render-regression.json'),
+        ('Screen cursor guard / signed layouts / ownership / cleanup','qa-mirror/mirror-cursor-guard-regression.json'),
         ('Window capture event coalescing / modal deadlines / stale callbacks / privacy','qa-frame-wake/frame-wake-regression.json'),
         ('Source window / geometry / native move and resize guard','qa-mirror-window-guard/mirror-window-guard-regression.json'),
         ('Projection interruption / native shell notice','qa-projection-notice/projection-notice-regression.json'),
@@ -288,6 +313,7 @@ def main():
               'nativeSourceBindings':native_bindings,
               'longSession':{'status':'NOT RUN','reason':'No new physical receiver or long session soak requested; historical v0.9.1 soak is excluded from current release evidence and counts'},
               'sourceWindowGuard':guard,
+              'cursorUiSupplement':cursor_ui,
               'externalWindowRecovery':edge_guard,
               'historicalEvidence':history,
               'rustTabDecoder':decoder,
@@ -302,6 +328,13 @@ def main():
                   'default':'Performance 60','wgcProducerRate':'Not forced; profiles cap app polling/copy/render work',
                   'userReportedExtendFpsApprox':60,'physicalExtendIndependentlyVerified':False},
               'screenshots':'Native renderer with synthetic data in a separate QA build; not HTML mockups or receiver evidence'}
+    cursor_detail = ''
+    if cursor_ui:
+        cursor_detail = (
+            f" An additional {cursor_ui['passed']} checks exercised the active presentation board in English and "
+            "Vietnamese at five window sizes, including 430 x 320. They also covered the F8 handler, opt-out in "
+            "a read-only profile and close during sharing. The separate UI test executable uses a simulated "
+            "destination and cursor boundary. These supplemental checks are excluded from the suite total.")
     edge_detail = ''
     if edge_guard:
         timing = [value for item in edge_guard['runs'] for name, value in item['recoveryMs'].items() if name != 'hide']
@@ -339,6 +372,10 @@ Requires Windows, Python 3, MinGW-w64 GCC 13.1.0 (or compatible x64 toolchain) a
 ## Shared window recovery
 
 The native test minimizes and hides a separate process's window. It checks the original WGC session, rendered pixels, a single Windows alert request, refusal to restore, later manual recovery and Stop. Alert requests are intercepted. No physical audio output, global keyboard input, authenticated Canva or Logiscool session or audience display was tested.{edge_detail}
+
+## Mouse on the source screen
+
+The cursor suite runs the production guard against simulated Windows clip calls. It covers signed and portrait monitor layouts, all four edges, the taskbar, three displays, competing clips, denied calls, retries, Stop, a source switch, failure cleanup and 1,000 start/stop cycles. A real WGC session and an off-desktop synthetic output exercise pointer capture on and off, minimize and restore, switching to tab frames, output removal, suspend and close. Shipping UI tests cover the saved choice and the source picker. These checks do not move the physical pointer or verify an actual second display.{cursor_detail}
 
 ## Automated results
 

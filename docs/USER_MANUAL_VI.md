@@ -2,7 +2,7 @@
 
 > **Có hướng dẫn bằng ảnh:** [Xem 8 ảnh chụp giao diện có đánh số và khoanh đỏ](VISUAL_GUIDE_VI.md).
 
-Ấn bản tiếng Việt - QuietShare v0.26.5
+Ấn bản tiếng Việt - QuietShare v0.26.6
 
 Đọc, chuẩn bị và thuyết trình với lời nhắc riêng trên Windows.
 
@@ -575,6 +575,14 @@ Các điều kiện này không chứng minh dây hoặc máy chiếu bị hỏn
 Windows nhận loại trừ capture, WGC đạt xác minh và đầu nhận vật lý được xác minh là ba trạng thái riêng. Khung này cho thấy luồng QuietShare đang gửi. Nó không xác nhận hình ảnh thực tế trên máy chiếu, TV hay máy của người dự họp.
 
 Tab có nhãn **Đang chia sẻ** tiếp tục lên màn đích khi bạn xem tab khác. Đầu ra dừng nếu tab đó bị đóng hoặc mất kết nối. Chia sẻ chỉ gửi hình ảnh.
+
+### Giữ chuột ở màn nguồn
+
+Chọn **Trình chiếu > Chọn nguồn > Màn hình**. Khi **Giữ chuột** bật, chuột chỉ di chuyển trong màn nguồn sau khi chia sẻ thành công. Bạn vẫn dùng được thanh tác vụ. Nếu có ba màn hình, chuột cũng ở lại đúng màn nguồn đã chọn.
+
+Để sang màn khác mà vẫn chiếu, bấm **Thả chuột** trên bảng Trình chiếu. Bấm **Giữ chuột** để bật lại. Bạn cũng có thể đổi tại **Cài đặt > Trình chiếu > Giữ chuột ở màn nguồn**. QuietShare nhớ lựa chọn cho lần mở sau.
+
+**Con trỏ khi chiếu** điều khiển việc người xem có thấy con trỏ. Chia sẻ **Cửa sổ** hoặc **Tab nội bộ** không giữ chuột. Chọn **Dừng** hoặc nhấn **F8** để kết thúc phiên và nhả chuột.
 
 ### Edge, Canva và trò chơi toàn màn hình
 

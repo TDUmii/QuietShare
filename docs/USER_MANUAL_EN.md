@@ -2,7 +2,7 @@
 
 > **Illustrated walkthrough:** [8 real UI screenshots with numbered red click targets](VISUAL_GUIDE_EN.md).
 
-English edition - QuietShare v0.26.5
+English edition - QuietShare v0.26.6
 
 Read, prepare and present with private notes on Windows.
 
@@ -575,6 +575,14 @@ These conditions do not prove that a cable or projector is defective. Use the ex
 Windows capture exclusion, WGC verification and physical receiver verification remain distinct. This local preview shows QuietShare's outgoing stream. It cannot confirm a physical projector, a TV or a meeting participant's display.
 
 The tab marked **Sharing** stays on the audience display while you browse other tabs. Closing or losing the shared tab stops the output. Sharing sends video frames only.
+
+### Keep the mouse on the source screen
+
+Choose **Presentation > Choose source > Screen**. With **Mouse lock** on, the mouse stays on the selected screen once sharing starts. The taskbar is still accessible. On a three-display desktop, the mouse also stays on that one source.
+
+Select **Release mouse** on the Presentation board to cross screens while sharing. Select **Lock mouse** to turn it back on. You can also change **Settings > Projection > Keep mouse on source**. QuietShare remembers your choice next time.
+
+**Presentation pointer** controls whether viewers see the pointer. **Window** and **Built-in tab** shares leave the mouse free. Select **Stop** or press **F8** to end the share and release the mouse.
 
 ### Edge, Canva and game fullscreen
 
