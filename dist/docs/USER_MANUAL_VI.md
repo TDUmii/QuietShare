@@ -2,7 +2,7 @@
 
 > **Có hướng dẫn bằng ảnh:** [Xem 8 ảnh chụp giao diện có đánh số và khoanh đỏ](VISUAL_GUIDE_VI.md).
 
-Ấn bản tiếng Việt - QuietShare v0.26.6
+Ấn bản tiếng Việt - QuietShare v0.26.7
 
 Đọc, chuẩn bị và thuyết trình với lời nhắc riêng trên Windows.
 
@@ -578,11 +578,13 @@ Tab có nhãn **Đang chia sẻ** tiếp tục lên màn đích khi bạn xem ta
 
 ### Giữ chuột ở màn nguồn
 
-Chọn **Trình chiếu > Chọn nguồn > Màn hình**. Khi **Giữ chuột** bật, chuột chỉ di chuyển trong màn nguồn sau khi chia sẻ thành công. Bạn vẫn dùng được thanh tác vụ. Nếu có ba màn hình, chuột cũng ở lại đúng màn nguồn đã chọn.
+Chọn **Trình chiếu > Chọn nguồn > Màn hình, Cửa sổ hoặc Tab nội bộ**. Khi **Giữ chuột** bật, chuột chỉ di chuyển trong màn nguồn sau khi chia sẻ thành công. Bạn vẫn dùng được thanh tác vụ. Nếu có ba màn hình, chuột cũng ở lại đúng màn nguồn đã chọn.
+
+Nếu màn chiếu nằm bên phải, hãy nhìn dòng trạng thái **Chuột ở màn nguồn**. Bạn có thể rê dọc mép phải tới góc dưới để dùng thanh tác vụ, kể cả sau khi đổi ứng dụng. Dòng **Chuột tự do** cho biết bạn đã tắt giới hạn.
 
 Để sang màn khác mà vẫn chiếu, bấm **Thả chuột** trên bảng Trình chiếu. Bấm **Giữ chuột** để bật lại. Bạn cũng có thể đổi tại **Cài đặt > Trình chiếu > Giữ chuột ở màn nguồn**. QuietShare nhớ lựa chọn cho lần mở sau.
 
-**Con trỏ khi chiếu** điều khiển việc người xem có thấy con trỏ. Chia sẻ **Cửa sổ** hoặc **Tab nội bộ** không giữ chuột. Chọn **Dừng** hoặc nhấn **F8** để kết thúc phiên và nhả chuột.
+**Con trỏ khi chiếu** điều khiển việc người xem có thấy con trỏ. Khi chia sẻ **Cửa sổ** hoặc **Tab nội bộ**, màn nguồn là màn có bảng điều khiển QuietShare. Bạn dùng được chuột trên toàn màn này, kể cả bên ngoài cửa sổ đang chia sẻ. Chọn **Dừng** hoặc nhấn **F8** để kết thúc phiên và nhả chuột.
 
 ### Edge, Canva và trò chơi toàn màn hình
 

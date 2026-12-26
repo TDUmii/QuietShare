@@ -174,7 +174,7 @@ def main():
             U.ShowWindow(sample,4)
             cmd(382)
             check('switching to windows requires an explicit selection',not U.IsWindowEnabled(ctl(385)))
-            check('window shares do not expose a screen lock',not api.visible(ctl(392)))
+            check('window picker exposes the source screen lock',api.visible(ctl(392)))
             hint=api.native.control_text(ctl(388))
             check('window picker explains the alert and restore before confirmation',
                   api.visible(ctl(388)) and 'âm báo' in hint and 'hiện lại' in hint)
@@ -189,7 +189,7 @@ def main():
             U.DestroyWindow(sample)
         cmd(383)
         check('switching to browser tabs requires an explicit selection',not U.IsWindowEnabled(ctl(385)))
-        check('tab share picker hides the mouse lock',not api.visible(ctl(392)))
+        check('tab share picker exposes the source screen lock',api.visible(ctl(392)))
         check('built-in tabs have no external window warning','âm báo' not in api.native.control_text(ctl(388)))
         cmd(381)
         check('returning to screens clears the previous selection',not U.IsWindowEnabled(ctl(385)))

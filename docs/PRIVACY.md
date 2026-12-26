@@ -27,12 +27,12 @@
    Dùng **Dừng/F10** để kết thúc, hoặc **F8** để che nội dung riêng và dừng cả chiếu lẫn cuộn. Cần chủ động bắt đầu lại để tiếp tục chiếu.
 
 - While projecting, the controller stays within the verified source work area.
-- For **Screen** shares, **Keep mouse on source** uses a Windows cursor boundary around the full source display, including its taskbar. It does not log mouse movements. The boundary ends when you release the mouse, stop, change to a window or tab, or lose projection.
+- During a **Screen, Window or Built-in tab** share with **Keep mouse on source** enabled, QuietShare applies a Windows cursor boundary and filters movement at the edges of the source, including when another app has focus. It checks the current physical position to correct escapes. It does not store or transmit mouse positions, intercept clicks or block scrolling. Releasing the mouse, stopping or losing projection removes the filter. For a window or built-in tab, the source is the display containing the QuietShare controls.
 - You can minimize the QuietShare controller. If you minimize the external window being shared, QuietShare requests a Windows alert and tries to restore only that window. Stop sharing first if you want it to stay minimized.
 - QuietShare does not change Windows display mode or automatically move the private window to the audience display.
 
 - Trong khi chiếu, cửa sổ điều khiển được giữ trong vùng làm việc nguồn đã xác minh.
-- Khi chia sẻ **Màn hình**, **Giữ chuột ở màn nguồn** dùng giới hạn của Windows cho toàn màn nguồn, kể cả thanh tác vụ. QuietShare không ghi lại đường đi của chuột. Giới hạn kết thúc khi bạn thả chuột, dừng, chuyển sang cửa sổ hoặc tab, hay mất phiên chiếu.
+- Trong phiên chia sẻ **Màn hình, Cửa sổ hoặc Tab nội bộ** có bật **Giữ chuột ở màn nguồn**, QuietShare đặt giới hạn của Windows và lọc chuyển động vượt mép màn nguồn, kể cả khi bạn đang dùng ứng dụng khác. Ứng dụng kiểm tra vị trí hiện tại để đưa con trỏ về mép nếu đã đi quá. QuietShare không lưu hay gửi tọa độ chuột, không chặn thao tác bấm và cuộn. Bộ lọc được gỡ khi bạn thả chuột, dừng hoặc mất phiên chiếu. Khi chia sẻ cửa sổ hoặc tab nội bộ, màn nguồn là màn có bảng điều khiển QuietShare.
 - Bạn có thể thu nhỏ cửa sổ điều khiển QuietShare. Nếu bạn thu nhỏ cửa sổ ứng dụng đang chia sẻ, QuietShare sẽ phát âm báo Windows và thử khôi phục đúng cửa sổ đó. Hãy bấm **Dừng** trước nếu muốn giữ cửa sổ ở trạng thái thu nhỏ.
 - QuietShare không đổi chế độ màn hình Windows hoặc tự chuyển cửa sổ riêng sang màn hình khán giả.
 

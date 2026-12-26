@@ -2,7 +2,7 @@
 
 See the [user guide](USER_GUIDE.md) for external Edge windows, fullscreen transitions and in-app updates.
 
-> These Windows screenshots of QuietShare 0.26.6 were captured with test data on December 26, 2026. Numbered red outlines point to controls. Layout varies with window size and language.
+> These Windows screenshots of QuietShare 0.26.7 were captured with test data on December 26, 2026. Numbered red outlines point to controls. Layout varies with window size and language.
 
 **Jump to:** [Install](#1-download-and-install) · [Home and files](#2-home-and-opening-content) · [Script](#4-write-a-script-and-auto-scroll) · [PDF](#5-view-and-search-pdfs) · [Mirror](#8-safe-smart-mirror-projection) · [Recording](#9-record-and-transcribe-meetings)
 
@@ -94,7 +94,7 @@ Select **Open file**, **Open project** or **Presentation** at the top of Home. T
 4. Inspect the actual projector, TV or meeting receiver. A local preview and Windows capture exclusion do not verify the physical audience output.
 5. Select **Stop** when finished. After a display or safety change, restore the setup, verify again and explicitly start output.
 
-When you select **Screen**, **Mouse lock** is on by default. Select **Release mouse** on the Presentation board to reach another display without stopping the share. Change the setting at any time under **Settings > Projection > Keep mouse on source**.
+**Mouse lock** is on by default for **Screen**, **Window** and **Built-in tab**. Select **Release mouse** on the Presentation board to reach another display without stopping the share. Change the setting at any time under **Settings > Projection > Keep mouse on source**.
 
 If you minimize the **shared window**, QuietShare sounds an alert and tries to restore that window. If the picture stays black, bring the original window back into view to continue. You can still minimize the QuietShare controller.
 

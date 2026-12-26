@@ -8,7 +8,7 @@ import shutil
 import subprocess
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = '0.26.6'
+VERSION = '0.26.7'
 
 def sha256(path):
     return hashlib.sha256((ROOT / path).read_bytes()).hexdigest()
@@ -88,12 +88,16 @@ def current_cursor_ui():
     """Keep this single-display fixture separate from the shipping EXE suite."""
     try:
         receipt = read('qa-cursor-ui/result.json')
-        paths = ('src/main.cpp', 'src/Mirror.cpp', 'src/Mirror.h', 'src/Preferences.h',
+        paths = ('src/main.cpp', 'src/Mirror.cpp', 'src/Mirror.h', 'src/ScreenCursorGuard.h', 'src/Preferences.h',
                  'tests/mirror_cursor_guard_regression.cpp', 'tests/cursor_ui_integration.py', 'tests/run-cursor-ui.ps1')
         if (receipt['sourceSha256'] != {name: sha256(name) for name in paths}
                 or receipt['fixtureSha256'] != sha256('artifacts/qa-cursor-ui/QuietShare-Cursor-UI-Test.exe')
                 or not receipt['syntheticOutput'] or not receipt['syntheticClipApi'] or receipt['physicalTwoDisplayTest']
-                or receipt['failed'] or receipt['passed'] < 56 or receipt['passed'] != len(receipt['checks'])
+                or receipt['failed'] or receipt['passed'] < 91 or receipt['passed'] != len(receipt['checks'])
+                or not receipt['checks'].get('Live tab switch keeps the lock on the original projector')
+                or not receipt['checks'].get('Switching back honors a live mouse opt-out')
+                or not all(receipt['checks'].get(kind + ' starts with the lock and release button visible')
+                           for kind in ('Window', 'Built-in tab'))
                 or not all(receipt['checks'].values())):
             return None
         return {'includedInCurrentCounts': False, 'passed': receipt['passed'],
@@ -106,7 +110,7 @@ def current_edge_guard():
     """Include the optional live test only when it matches this exact build."""
     try:
         receipt = read('qa-edge-window-guard/result.json')
-        paths = ('src/Mirror.cpp', 'src/Mirror.h', 'src/Privacy.cpp', 'tests/mirror_render_regression.cpp')
+        paths = ('src/Mirror.cpp', 'src/Mirror.h', 'src/ScreenCursorGuard.h', 'src/Privacy.cpp', 'tests/mirror_render_regression.cpp')
         if (receipt['sourceSha256'] != {name: sha256(name) for name in paths}
                 or receipt['fixtureSha256'] != sha256('artifacts/qa-mirror/mirror-render-regression.exe')
                 or receipt['scriptSha256'] != sha256('tests/edge_window_guard_integration.py')):
@@ -157,7 +161,11 @@ def main():
     guard = read('qa-mirror-window-guard/mirror-window-guard-regression.json')
     cursor = read('qa-mirror/mirror-cursor-guard-regression.json')
     assert cursor['syntheticClipApi'] and not cursor['physicalTwoDisplayTest']
-    assert cursor['passed'] >= 109 and not cursor['failed']
+    assert cursor['syntheticPointerMotion'] and cursor['passed'] >= 166 and not cursor['failed']
+    for expected in ('right edge rejects x=1920', '8268 right crossings', 'live WGC watchdog repairs',
+                     'external window blocks the first right pixel', 'built-in tab blocks the first right pixel',
+                     'all movement workers retired'):
+        assert any(item['name'].startswith(expected) and item['passed'] for item in cursor['checks']), expected
     assert any(item['name'].startswith('live switch to tab') and item['passed'] for item in cursor['checks'])
     newtab = read('qa-browser-newtab/browser-newtab-fixture.json')
     actual_hash = sha256('dist/QuietShare.exe')
@@ -332,7 +340,8 @@ def main():
     if cursor_ui:
         cursor_detail = (
             f" An additional {cursor_ui['passed']} checks exercised the active presentation board in English and "
-            "Vietnamese at five window sizes, including 430 x 320. They also covered the F8 handler, opt-out in "
+            "Vietnamese at five window sizes, including 430 x 320. They confirmed actual preview frames from "
+            "an owned external window and local WebView2 tabs, live switching with the lock on and off, the F8 handler, opt-out in "
             "a read-only profile and close during sharing. The separate UI test executable uses a simulated "
             "destination and cursor boundary. These supplemental checks are excluded from the suite total.")
     edge_detail = ''
@@ -375,7 +384,7 @@ The native test minimizes and hides a separate process's window. It checks the o
 
 ## Mouse on the source screen
 
-The cursor suite runs the production guard against simulated Windows clip calls. It covers signed and portrait monitor layouts, all four edges, the taskbar, three displays, competing clips, denied calls, retries, Stop, a source switch, failure cleanup and 1,000 start/stop cycles. A real WGC session and an off-desktop synthetic output exercise pointer capture on and off, minimize and restore, switching to tab frames, output removal, suspend and close. Shipping UI tests cover the saved choice and the source picker. These checks do not move the physical pointer or verify an actual second display.{cursor_detail}
+The cursor suite exercises the real movement callback on its worker thread using a private window and simulated pointer and clip calls. It tests 8,268 attempts to cross the right boundary across six layouts, including the first outside pixel, fast flicks during a focus change, diagonal motion and stale successful clip reports. It also covers other edges, the taskbar, signed and portrait coordinates, three displays, competing clips, denied calls, retries and 1,000 start/stop cycles. A real WGC session with a synthetic destination checks the right edge while minimized, with pointer capture on and off, and checks teardown on a source switch, output removal, suspend and close. These tests send no global mouse movement and do not verify a physical second display.{cursor_detail}
 
 ## Automated results
 

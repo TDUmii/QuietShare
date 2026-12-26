@@ -1,4 +1,5 @@
 #include "Mirror.h"
+#include "ScreenCursorGuard.h"
 #include "ProjectionDiagnostic.h"
 #include "DiagnosticHistory.h"
 #include "Privacy.h"
@@ -322,72 +323,6 @@ bool SameRect(RECT a, RECT b)
 {
     return a.left == b.left && a.top == b.top && a.right == b.right && a.bottom == b.bottom;
 }
-// ClipCursor is shared across applications. Only acquire an unrestricted
-// desktop and only undo the exact clip we applied. Windows can clear the clip
-// on a task switch, and another application can temporarily impose its own.
-class ScreenCursorGuard
-{
-    RECT source{},desktop{},owned{};
-    bool held=false;
-    ULONGLONG nextCheck=0;
-public:
-    ScreenCursorGuard()=default;
-    ScreenCursorGuard(const ScreenCursorGuard&)=delete;
-    ScreenCursorGuard& operator=(const ScreenCursorGuard&)=delete;
-    ~ScreenCursorGuard(){Stop();}
-    bool Held() const {return held;}
-    void Release()
-    {
-        held=false;
-        if(IsRectEmpty(&owned))return;
-        RECT current{};
-        // Keep the ownership record on a transient failure (e.g. desktop
-        // switching). A later idle tick can safely retry the comparison.
-        if(!GetClipCursor(&current))return;
-        if(SameRect(current,owned)&&!ClipCursor(nullptr))return;
-        owned={};
-    }
-    void Stop()
-    {
-        source={};desktop={};nextCheck=0;
-        Release();
-    }
-    void Start(const MonitorInfo &monitor,const std::vector<MonitorInfo> &topology)
-    {
-        Stop();
-        if(topology.size()<2||IsRectEmpty(&monitor.bounds))return;
-        bool found=false;
-        for(const auto &item:topology) {
-            if(IsRectEmpty(&item.bounds))return;
-            if(item.stableId==monitor.stableId&&SameRect(item.bounds,monitor.bounds))found=true;
-            UnionRect(&desktop,&desktop,&item.bounds);
-        }
-        // Full rcMonitor includes the taskbar and uses signed desktop pixels,
-        // even when the source is above or to the left of the primary display.
-        if(found&&!SameRect(desktop,monitor.bounds))source=monitor.bounds;
-    }
-    void Refresh(bool enabled,ULONGLONG now,bool force=false)
-    {
-        if(!enabled||IsRectEmpty(&source)){Release();return;}
-        if(!force&&now<nextCheck)return;
-        nextCheck=now+50;
-        if(!IsRectEmpty(&owned)&&!SameRect(owned,source)) {
-            Release();
-            if(!IsRectEmpty(&owned))return;
-        }
-        RECT current{};
-        held=false;
-        if(!GetClipCursor(&current))return;
-        if(!IsRectEmpty(&owned)&&SameRect(current,owned)){held=true;return;}
-        owned={};
-        if(!SameRect(current,desktop))return; // Do not overwrite another app's clip.
-        if(!ClipCursor(&source)){nextCheck=now+500;return;}
-        owned=source;
-        if(!GetClipCursor(&current))return;
-        held=SameRect(current,owned);
-        if(!held)owned={};
-    }
-};
 bool ConstrainRectToBounds(RECT &rect,RECT bounds,INT64 left,INT64 top,INT64 width,INT64 height)
 {
     const INT64 availableWidth=static_cast<INT64>(bounds.right)-bounds.left;
@@ -1161,7 +1096,7 @@ struct MirrorController::Impl : std::enable_shared_from_this<MirrorController::I
     }
     void StartCursorGuard()
     {
-        if(!running||!verified||kind!=Source::Monitor)return;
+        if(!running||!verified)return;
         cursorGuard.Start(source,topology);
         cursorGuard.Refresh(keepCursorOnSource,Now(),true);
     }

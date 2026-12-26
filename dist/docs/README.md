@@ -13,9 +13,9 @@ Both volumes cover installation, daily use, sharing workflows and every projecti
 
 Cả hai quyển đều hướng dẫn cài đặt, sử dụng hằng ngày, các cách chia sẻ và toàn bộ mã lỗi trình chiếu.
 
-The v0.26.6 guides explain how to keep the mouse on the source display or release it while sharing.
+The v0.26.7 guides explain how to keep the mouse on the source display or release it while sharing a screen, window or built-in tab.
 
-Hướng dẫn v0.26.6 giải thích cách giữ chuột ở màn nguồn hoặc thả chuột ngay khi đang chiếu.
+Hướng dẫn v0.26.7 giải thích cách giữ chuột ở màn nguồn hoặc thả chuột khi chia sẻ màn hình, cửa sổ hoặc tab nội bộ.
 
 | Guide | Hướng dẫn |
 |---|---|

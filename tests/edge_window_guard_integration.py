@@ -139,7 +139,7 @@ def main():
     candidates = [Path(os.environ[key]) / "Microsoft/Edge/Application/msedge.exe"
                   for key in ("ProgramFiles(x86)", "ProgramFiles", "LOCALAPPDATA") if key in os.environ]
     edge = next(path for path in candidates if path.is_file())
-    sources = ["src/Mirror.cpp", "src/Mirror.h", "src/Privacy.cpp", "tests/mirror_render_regression.cpp"]
+    sources = ["src/Mirror.cpp", "src/Mirror.h", "src/ScreenCursorGuard.h", "src/Privacy.cpp", "tests/mirror_render_regression.cpp"]
     if not FIXTURE.exists() or any((ROOT / name).stat().st_mtime_ns > FIXTURE.stat().st_mtime_ns for name in sources):
         raise RuntimeError("Build the current fixture with tests/run-mirror.ps1 before this test")
     report = {"method": "Isolated Edge local page, real WGC/D3D source pixel readback, intercepted Windows alert",

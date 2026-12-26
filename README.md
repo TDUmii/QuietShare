@@ -1,8 +1,8 @@
 # QuietShare
 
-A Windows companion for scripts, documents and web browsing. Smart Mirror sends public content to a second Extend display while excluding QuietShare from the verified capture path.
+A Windows reader for scripts, documents and web pages. Smart Mirror projects public content to a second display in Extend mode.
 
-Ứng dụng Windows đọc lời nhắc, tài liệu và web. Smart Mirror chiếu nguồn công khai sang màn hình Extend thứ hai, loại QuietShare khỏi đường capture đã xác minh.
+Ứng dụng Windows đọc lời nhắc, tài liệu và web. Smart Mirror chiếu nội dung công khai sang màn hình mở rộng.
 
 **Visual guides / Hướng dẫn bằng ảnh:** [English](docs/VISUAL_GUIDE_EN.md) · [Tiếng Việt](docs/VISUAL_GUIDE_VI.md).
 
@@ -14,9 +14,9 @@ A Windows companion for scripts, documents and web browsing. Smart Mirror sends 
 
 ![QuietShare Home / Trang chủ QuietShare](docs/quietshare-home.png)
 
-**v0.26.6** - Screen sharing keeps the mouse on the source. **Release mouse** lets it cross displays.
+**v0.26.7** - Screen, Window and Tab shares keep the mouse on the source display. Select **Release mouse** to cross.
 
-Chia sẻ **Màn hình** giữ chuột ở màn nguồn. Bấm **Thả chuột** để sang màn khác.
+Chia sẻ màn hình, cửa sổ hay tab đều giữ chuột ở màn nguồn. Bấm **Thả chuột** để sang màn khác.
 
 ## 🚀 Get started / Bắt đầu
 
@@ -61,7 +61,7 @@ Chia sẻ **Màn hình** giữ chuột ở màn nguồn. Bấm **Thả chuột**
 
 ## 📊 Project Status / Tình trạng dự án
 
-![QuietShare Project Status: 6 main commits, 0 PRs and 0 issues opened in 30 days / Thống kê 30 ngày](docs/project-status.svg)
+![QuietShare Project Status: 7 main commits, 0 PRs and 0 issues opened in 30 days / Thống kê 30 ngày](docs/project-status.svg)
 
 ## 🛡️ Requirements and protection / Yêu cầu và bảo vệ
 

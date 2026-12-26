@@ -793,17 +793,22 @@ void UpdateProjectionReadout()
     if(!shareStopReason.empty()&&(!mirror||!mirror->Running()))projectionText=shareStopReason;
     if(mirror&&mirror->Running()) {
         const auto guard=mirror->WindowGuardStatus(english);
-        if(!guard.empty())projectionText=guard+L"\r\n"+activeSourceLabel;
-        else {
-            const bool oneLine=activeSourceCategory==SHARE_DISPLAY&&page==Page::Presentation&&
-                projectionStatusBounds.bottom-projectionStatusBounds.top<S(36);
-            projectionText=oneLine?L"":T(L"Đang chia sẻ: ",L"Sharing: ")+activeSourceLabel+L"\r\n";
-            projectionText+=tabProjection.id&&tabProjection.blank?
-                T(L"Đang chờ khung hình của tab…",L"Waiting for a frame from this tab…"):
-                std::to_wstring((int)mirror->Fps())+L" FPS";
-            if(activeSourceCategory==SHARE_DISPLAY&&preferences.keepCursorOnSource)
-                projectionText+=mirror->CursorHeldOnSource()?T(L" · Chuột ở màn nguồn",L" · Mouse on source"):
-                    T(L" · Chưa giữ được chuột",L" · Mouse lock unavailable");
+        const bool oneLine=page==Page::Presentation&&
+            projectionStatusBounds.bottom-projectionStatusBounds.top<S(36);
+        const auto mouseState=!preferences.keepCursorOnSource?T(L"Chuột tự do",L"Mouse free"):
+            mirror->CursorHeldOnSource()?T(L"Chuột ở màn nguồn",L"Mouse on source"):
+                T(L"Chưa giữ được chuột",L"Mouse lock unavailable");
+        // Long window and tab titles must not push the mouse state below the visible area.
+        if(!guard.empty()) {
+            projectionText=guard;
+            if(!oneLine)projectionText+=std::wstring(L"\r\n")+mouseState;
+        } else if(tabProjection.id&&tabProjection.blank) {
+            projectionText=mouseState;
+            projectionText+=oneLine?T(L" · Chờ tab…",L" · Waiting…"):
+                T(L"\r\nĐang chờ khung hình của tab…",L"\r\nWaiting for a frame from this tab…");
+        } else {
+            projectionText=std::to_wstring((int)mirror->Fps())+L" FPS · "+mouseState;
+            if(!oneLine)projectionText+=T(L"\r\nĐang chia sẻ: ",L"\r\nSharing: ")+activeSourceLabel;
         }
     }
     if(!previewEnabled)projectionText+=T(L"\r\nXem trước: đã tắt",L"\r\nPreview: off");
@@ -1027,8 +1032,8 @@ void UpdateButtons()
     else if(page==Page::Presentation)
         SetWindowTextW(GetDlgItem(window,KEEP_CURSOR_ON_SOURCE),preferences.keepCursorOnSource?
             T(L"Thả chuột",L"Release mouse"):T(L"Giữ chuột",L"Lock mouse"));
-    SetTip(KEEP_CURSOR_ON_SOURCE,T(L"Giữ chuột ở màn nguồn khi chia sẻ cả màn hình. QuietShare sẽ nhớ lựa chọn này.",
-                                  L"Keep the mouse on the source when sharing a screen. QuietShare remembers this choice."));
+    SetTip(KEEP_CURSOR_ON_SOURCE,T(L"Giữ chuột trên màn có QuietShare khi chia sẻ màn hình, cửa sổ hoặc tab. QuietShare sẽ nhớ lựa chọn này.",
+                                  L"Keep the mouse on the QuietShare display when sharing a screen, window or tab. QuietShare remembers this choice."));
     SetWindowTextW(GetDlgItem(window, RELOAD_FILE),T(L"Tải lại",L"Reload"));
     SetWindowTextW(GetDlgItem(window, KEEP_FILE),T(L"Giữ bản đang xem",L"Keep current preview"));
     SetWindowTextW(GetDlgItem(window, INCLUDE_IGNORED),T(projectTree.IncludeIgnored()?L"Ẩn thư mục nặng / ẩn":L"Hiện thư mục nặng / ẩn",projectTree.IncludeIgnored()?L"Ignore heavy / hidden folders":L"Include heavy / hidden folders"));
@@ -1618,7 +1623,7 @@ void Layout()
         move(SHARE_TAB,contentLeft+2*(third+gap),top,w-2*(third+gap),buttonHeight);
         const int targetY=top+buttonHeight+(roomy?14:6),hintY=targetY+(roomy?46:38);
         move(DEST_MONITOR,contentLeft,targetY,w,196);
-        const bool mouseOption=sourceCategory==SHARE_DISPLAY&&!masked&&!cloned&&topologyKnown&&privacy.applied;
+        const bool mouseOption=!masked&&!cloned&&topologyKnown&&privacy.applied;
         const int mouseWidth=w>=460?124:112;
         move(SHARE_HINT,contentLeft,hintY,mouseOption?w-mouseWidth-gap:w,40);
         if(mouseOption)move(KEEP_CURSOR_ON_SOURCE,contentRight-mouseWidth,hintY,mouseWidth,buttonHeight);
@@ -1668,7 +1673,7 @@ void Layout()
         if(showPreview){MoveWindow(projectionPreview,previewBounds.left,previewBounds.top,previewBounds.right-previewBounds.left,previewBounds.bottom-previewBounds.top,FALSE);reveal(projectionPreview);}
         const int statusTop=showPreview?previewTop+maxHeight+statusGap:previewTop;
         const int mouseHeight=std::min(buttonHeight,actionsY-statusTop),mouseWidth=w>=460?124:112;
-        const bool mouseOption=mirror&&mirror->Running()&&activeSourceCategory==SHARE_DISPLAY&&!recoveryVisible&&mouseHeight>=20;
+        const bool mouseOption=mirror&&mirror->Running()&&activeSourceCategory!=0&&!recoveryVisible&&mouseHeight>=20;
         if(mouseOption)move(KEEP_CURSOR_ON_SOURCE,contentRight-mouseWidth,statusTop,mouseWidth,mouseHeight);
         projectionStatusBounds={S(contentLeft),S(statusTop),S(mouseOption?contentRight-mouseWidth-gap:contentRight),S(actionsY)};
         MoveWindow(GetDlgItem(window,PROJECTION_STATUS),projectionStatusBounds.left,projectionStatusBounds.top,projectionStatusBounds.right-projectionStatusBounds.left,projectionStatusBounds.bottom-projectionStatusBounds.top,FALSE);
@@ -2787,7 +2792,9 @@ void ResetTabProjection()
 }
 void PumpTabProjection()
 {
-    if(!tabProjection.id)return;
+    // The picker may already have pinned the next tab while verification
+    // pumps messages. Do not interpret the previous tab's unpin as a close.
+    if(!tabProjection.id||confirmingSource)return;
     if(!mirror->Running()){ResetTabProjection();return;}
     const unsigned id=tabProjection.id, serial=tabProjection.serial;
     if(!browser.HasCaptureTab(id)) {
@@ -2856,8 +2863,13 @@ void ConfirmShareSource()
     if(!sharePickerOpen||shuttingDown||!window){confirmingSource=false;return;}
     if(reuseTab&&source.tabId!=previousTab)mirror->BlankFrame();
     documentHost.Hide();verifying=true;
+    // Apply the same concealed layout as a manual WGC check before Start
+    // pumps timers. Otherwise the timer sees a new privacy loss and unpins
+    // the selected tab during an ordinary, successful verification.
+    Layout();
+    if(!sharePickerOpen||shuttingDown||!window){verifying=false;confirmingSource=false;return;}
     // Scoped sources never become monitor capture inputs. The monitor anchor
-    // is only used for the protected QuietShare control window.
+    // is used for the protected control window and the optional mouse boundary.
     bool started=reuseTab;
     if(!started) {
         if(source.tabId)started=mirror->StartFrames(anchor,destination);
@@ -2868,6 +2880,7 @@ void ConfirmShareSource()
     confirmingSource=false;
     if(!sharePickerOpen||shuttingDown||!window)return;
     if(!started) {
+        if(Blocked())browser.Lock();
         if(previousTab&&mirror->Running())browser.SetCaptureTab(previousTab);
         else {ResetTabProjection();browser.SetCaptureTab(0);}
         shareStopReason.clear();shareReturn=Page::Presentation;CloseSharePicker(true);return;

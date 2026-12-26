@@ -2,7 +2,7 @@
 
 Xem thêm cách chia sẻ cửa sổ Edge, khôi phục khi chuyển toàn màn hình và cập nhật phần mềm trong [hướng dẫn sử dụng](USER_GUIDE.md).
 
-> Các ảnh chụp QuietShare 0.26.6 trên Windows ngày 26/12/2026 dùng dữ liệu kiểm thử. Khung đỏ đánh số chỉ vị trí cần nhấn. Bố cục thay đổi theo kích thước cửa sổ và ngôn ngữ.
+> Các ảnh chụp QuietShare 0.26.7 trên Windows ngày 26/12/2026 dùng dữ liệu kiểm thử. Khung đỏ đánh số chỉ vị trí cần nhấn. Bố cục thay đổi theo kích thước cửa sổ và ngôn ngữ.
 
 **Bắt đầu nhanh:** [Cài đặt](#1-tải-và-cài-đặt) · [Mở file](#2-trang-chủ-và-mở-dữ-liệu) · [Lời nhắc](#4-soạn-lời-nhắc-và-cuộn-tự-động) · [PDF](#5-đọc-pdf-và-tìm-kiếm) · [Trình chiếu](#8-trình-chiếu-smart-mirror-an-toàn) · [Ghi âm](#9-ghi-âm-và-chép-lời-cuộc-họp)
 
@@ -96,7 +96,7 @@ Chọn **Mở file**, **Mở dự án** hoặc **Trình chiếu** ở đầu Tra
 4. Quan sát máy chiếu, TV hoặc phía người nhận cuộc họp. Khung xem trước cục bộ và Windows nhận loại trừ capture không xác minh được hình ảnh thực tế bên ngoài.
 5. Bấm **Dừng** khi kết thúc. Sau thay đổi màn hình hay lỗi bảo vệ, khôi phục cấu hình, kiểm tra lại và chủ động bắt đầu.
 
-Khi chọn **Màn hình**, **Giữ chuột** mặc định bật. Bấm **Thả chuột** trên bảng Trình chiếu để sang màn khác mà vẫn chiếu. Đổi lựa chọn bất cứ lúc nào trong **Cài đặt > Trình chiếu > Giữ chuột ở màn nguồn**.
+**Giữ chuột** mặc định bật khi chọn **Màn hình**, **Cửa sổ** hoặc **Tab nội bộ**. Bấm **Thả chuột** trên bảng Trình chiếu để sang màn khác mà vẫn chiếu. Đổi lựa chọn bất cứ lúc nào trong **Cài đặt > Trình chiếu > Giữ chuột ở màn nguồn**.
 
 Nếu lỡ thu nhỏ **cửa sổ đang chia sẻ**, QuietShare phát âm báo và thử khôi phục đúng cửa sổ đó. Nếu hình vẫn đen, hiện lại cửa sổ cũ để chiếu tiếp. Bạn vẫn có thể thu nhỏ cửa sổ điều khiển QuietShare.
 

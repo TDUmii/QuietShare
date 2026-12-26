@@ -14,7 +14,7 @@ $env:PATH = $CompilerRoot + ';' + $env:PATH
 Push-Location $projectRoot
 try {
     $binding = [ordered]@{}
-    $files = @('src/Mirror.cpp','src/Mirror.h','src/Privacy.cpp','tests/frame_wake_regression.cpp','tests/run-frame-wake.ps1')
+    $files = @('src/Mirror.cpp','src/Mirror.h','src/ScreenCursorGuard.h','src/Privacy.cpp','tests/frame_wake_regression.cpp','tests/run-frame-wake.ps1')
     foreach ($file in $files) { $binding[$file] = (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash.ToLowerInvariant() }
     $testExe = Join-Path $output 'frame-wake-regression.exe'
     & $compiler '-std=c++17' '-O2' '-Wall' '-Wextra' '-Werror' '-static' '-municode' '-DUNICODE' '-D_UNICODE' '-D_WIN32_WINNT=0x0A00' 'tests/frame_wake_regression.cpp' 'src/Privacy.cpp' '-o' $testExe '-ld3d11' '-ldxgi' '-ldwmapi' '-lruntimeobject' '-lole32' '-luuid' '-luser32' '-lgdi32' '-lshell32' '-lmsimg32'

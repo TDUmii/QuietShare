@@ -2,7 +2,7 @@
 
 > **Illustrated walkthrough:** [8 real UI screenshots with numbered red click targets](VISUAL_GUIDE_EN.md).
 
-English edition - QuietShare v0.26.6
+English edition - QuietShare v0.26.7
 
 Read, prepare and present with private notes on Windows.
 
@@ -578,11 +578,13 @@ The tab marked **Sharing** stays on the audience display while you browse other 
 
 ### Keep the mouse on the source screen
 
-Choose **Presentation > Choose source > Screen**. With **Mouse lock** on, the mouse stays on the selected screen once sharing starts. The taskbar is still accessible. On a three-display desktop, the mouse also stays on that one source.
+Choose **Presentation > Choose source > Screen, Window or Built-in tab**. With **Mouse lock** on, the mouse stays on the selected screen once sharing starts. The taskbar is still accessible. On a three-display desktop, the mouse also stays on that one source.
+
+If the audience display is on the right, look for **Mouse on source**. You can slide along the right edge to reach the bottom corner of the taskbar, even after switching apps. **Mouse free** means the lock is off.
 
 Select **Release mouse** on the Presentation board to cross screens while sharing. Select **Lock mouse** to turn it back on. You can also change **Settings > Projection > Keep mouse on source**. QuietShare remembers your choice next time.
 
-**Presentation pointer** controls whether viewers see the pointer. **Window** and **Built-in tab** shares leave the mouse free. Select **Stop** or press **F8** to end the share and release the mouse.
+**Presentation pointer** controls whether viewers see the pointer. For **Window** and **Built-in tab**, the source display is the one with the QuietShare controls. You can use the whole display, including areas outside the shared window. Select **Stop** or press **F8** to end the share and release the mouse.
 
 ### Edge, Canva and game fullscreen
 

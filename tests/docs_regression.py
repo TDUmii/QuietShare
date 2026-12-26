@@ -52,6 +52,15 @@ def main():
             check(name + ": bilingual sections", all(" / " in h for h in re.findall(r"^## (.+)$", text, re.M)))
 
     current_version = re.search(r'QUIETSHARE_VERSION_TEXT "([^"]+)"', (ROOT/"src/Version.h").read_text()).group(1)
+    index = (ROOT / "docs/README.md").read_text(encoding="utf-8-sig")
+    check("guide index preserves its heading and table rows",
+          index.startswith("# Documentation / Tài liệu\n") and len(re.findall(r"^\| \[", index, re.M)) >= 6)
+    for guide in ("USER_GUIDE", "PRIVACY", "TROUBLESHOOTING"):
+        text = (ROOT / f"docs/{guide}.md").read_text(encoding="utf-8-sig")
+        check(guide + ": all three source types support mouse confinement",
+              "Screen, Window" in text and "Màn hình, Cửa sổ hoặc Tab nội bộ" in text
+              and "Window and tab shares leave the mouse free" not in text
+              and "Chia sẻ cửa sổ và tab không giới hạn chuột" not in text)
     mirror = (ROOT / "src/Mirror.cpp").read_text(encoding="utf-8-sig")
     workspace_source = (ROOT / "src/main.cpp").read_text(encoding="utf-8-sig")
     for number in range(1,11):
@@ -69,8 +78,8 @@ def main():
     check("projection error codes are unique", len(mapping) >= 24 and len({code for _, code in mapping}) == len(mapping))
     for name, book in books.items():
         check(name + ": current edition", "v" + current_version in book)
-        terms = ("Keep mouse on source", "Release mouse", "Presentation pointer") if name.endswith("_EN.md") else (
-            "Giữ chuột ở màn nguồn", "Thả chuột", "Con trỏ khi chiếu")
+        terms = ("Keep mouse on source", "Release mouse", "Presentation pointer", "Mouse free", "Mouse on source") if name.endswith("_EN.md") else (
+            "Giữ chuột ở màn nguồn", "Thả chuột", "Con trỏ khi chiếu", "Chuột tự do", "Chuột ở màn nguồn")
         check(name + ": mouse control and pointer visibility match the native UI",
               all(term in book and term in workspace_source for term in terms))
         for reason, code in mapping:

@@ -4,12 +4,14 @@ Run tests/run-cursor-ui.ps1 on a single-display Windows desktop. The input
 screen and WGC/D3D code are real. Only the test executable sees an additional
 off-desktop target. This supplemental run never sends global mouse input.
 """
+import ctypes
 import hashlib
 import json
 import os
 from pathlib import Path
 import struct
 import subprocess
+import threading
 import time
 import uuid
 
@@ -19,6 +21,24 @@ from presentation_integration import mouse_bounds
 U = api.USER32
 OUT = api.ROOT / "artifacts/qa-cursor-ui"
 EXE = OUT / "QuietShare-Cursor-UI-Test.exe"
+
+
+def window_source(title, ready, done):
+    """Keep an owned external HWND responsive while QuietShare captures it."""
+    sample = U.CreateWindowExW(0x08040000, "STATIC", title, 0x80000000,
+                               8, 8, 320, 180, None, None, None, None)
+    if not sample:
+        return
+    try:
+        U.ShowWindow(sample, 4)
+        ready.set()
+        msg = api.wintypes.MSG()
+        while not done.wait(.01):
+            while U.PeekMessageW(ctypes.byref(msg), None, 0, 0, 1):
+                U.TranslateMessage(ctypes.byref(msg))
+                U.DispatchMessageW(ctypes.byref(msg))
+    finally:
+        U.DestroyWindow(sample)
 
 
 def main():
@@ -79,6 +99,84 @@ def main():
         check(mark + " real WGC screen share starts",
               api.wait_for(lambda: query(25) and visible(293) and not visible(384), 18))
 
+    def share_scoped_source(kind, title):
+        mark = "Window" if kind == 382 else "Built-in tab"
+        cmd(139)
+        cmd(141)
+        cmd(kind)
+        check(mark + " picker shows the default lock before confirmation",
+              visible(392) and label(392) == "Giữ chuột: Bật" and not query(25))
+        listing = ctl(384)
+        count = api.send(listing, 0x18B)
+        if kind == 382:
+            # Match our own unique title without retrieving unrelated window titles.
+            key = ctypes.create_unicode_buffer(title)
+            index = api.send(listing, 0x1A2, -1, ctypes.addressof(key))  # LB_FINDSTRINGEXACT
+            check(mark + " exact owned source is listed", index < count < 10000)
+        else:
+            check(mark + " is the only tab in the isolated profile", count == 1)
+            index = 0
+        api.send(listing, 0x186, index)
+        api.send(hwnd, api.WM_COMMAND, 384 | (1 << 16), listing)
+        check(mark + " requires explicit confirmation", U.IsWindowEnabled(ctl(385)) and not query(25))
+        U.PostMessageW(hwnd, api.WM_COMMAND, 385, 0)
+        started = api.wait_for(lambda: query(25) and visible(293) and visible(392)
+                               and held() and label(392) == "Thả chuột", 18)
+        if not started:
+            print(mark, "running, browser, board, preview:", [query(i) for i in (25, 10, 68, 67)],
+                  "status, picker hint, control:", [(n, visible(n), ascii(label(n))) for n in (293, 388, 392)])
+        check(mark + " starts with the lock and release button visible", started)
+        target = projector()
+        check(mark + " private preview receives a frame from the selected source",
+              target and api.wait_for(lambda: query(67) and title in label(293), 12))
+        check(mark + " first line shows lock before the source title",
+              "Chuột ở màn nguồn" in label(293).splitlines()[0])
+        cmd(107)
+        check(mark + " language switch preserves source name and mouse state",
+              title in label(293) and "Mouse on source" in label(293) and label(392) == "Release mouse")
+        cmd(107)
+        U.SetWindowPos(hwnd, None, 0, 0, round(430*scale), round(320*scale), 0x16)
+        check(mark + " compact board keeps the lock status and control",
+              api.wait_for(lambda: visible(392) and held() and "\n" not in label(293))
+              and api.rect(ctl(293), hwnd)[2] <= api.rect(ctl(392), hwnd)[0])
+        toggle()
+        check(mark + " releases without interrupting the session",
+              query(25) and projector() == target and label(392) == "Giữ chuột" and "Chuột tự do" in label(293))
+        toggle()
+        check(mark + " relocks without restarting the projector",
+              held() and projector() == target and query(25))
+        U.SetWindowPos(hwnd, None, 0, 0, round(840*scale), round(560*scale), 0x16)
+        if kind == 383:
+            cmd(154)
+            cmd(190)
+            check("Opening a second tab preserves the current projector",
+                  api.wait_for(lambda: query(34) == 2 and query(12) and query(13)
+                               and not query(37) and query(25) and projector() == target, 25))
+            cmd(389)  # Browser menu > Share this tab
+            check("Share this tab selects the second tab and shows the lock",
+                  visible(392) and label(392) == "Giữ chuột: Bật" and api.send(ctl(384), 0x188) == 1)
+            cmd(385)
+            cmd(139)
+            check("Live tab switch keeps the lock on the original projector",
+                  api.wait_for(lambda: query(25) and projector() == target and query(67)
+                               and "Tab 2" in label(293) and visible(392) and held(), 15))
+            toggle()
+            cmd(141)
+            cmd(383)
+            api.send(ctl(384), 0x186, 0)
+            api.send(hwnd, api.WM_COMMAND, 384 | (1 << 16), ctl(384))
+            cmd(385)
+            check("Switching back honors a live mouse opt-out",
+                  api.wait_for(lambda: query(25) and query(67) and projector() == target
+                               and "Tab 1" in label(293) and "Chuột tự do" in label(293), 15))
+            toggle()
+            check("Relock after switching tabs is immediate", held() and query(25) and projector() == target)
+        cmd(142)
+        check(mark + " stop retires the control and the projector",
+              not query(25) and not visible(392) and not projector() and mouse_bounds() == initial_clip)
+        U.PostMessageW(hwnd, api.WM_COMMAND, 140, 0)
+        check(mark + " privacy verification restored after stop", verify())
+
     startup = subprocess.STARTUPINFO()
     startup.dwFlags |= subprocess.STARTF_USESHOWWINDOW
     startup.wShowWindow = 4  # SW_SHOWNOACTIVATE
@@ -109,6 +207,8 @@ def main():
                     toggle()
                     check(language + " compact release preserves session",
                           label(392) in ("Giữ chuột", "Lock mouse") and same_session())
+                    check(language + " compact release explicitly reports a free mouse",
+                          ("Chuột tự do" if language == "VI" else "Mouse free") in label(293))
                     toggle()
                     check(language + " compact relock preserves session",
                           label(392) in ("Thả chuột", "Release mouse") and same_session())
@@ -148,6 +248,25 @@ def main():
         check("Stop removes projector and live control", not projector() and not visible(392) and not held())
         U.PostMessageW(hwnd, api.WM_COMMAND, 140, 0)
         check("verification after stop", verify())
+        title = "QuietShare-" + uuid.uuid4().hex + " test title" * 18
+        ready, done = threading.Event(), threading.Event()
+        source = threading.Thread(target=window_source, args=(title, ready, done), daemon=True)
+        source.start()
+        try:
+            check("responsive external window ready", ready.wait(5))
+            share_scoped_source(382, title)
+        finally:
+            done.set()
+            source.join(5)
+        check("external window retired", not source.is_alive())
+        cmd(154)
+        cmd(155)
+        check("isolated built-in browser renders its local new tab",
+              api.wait_for(lambda: query(10) == 2 and query(12) and query(13), 25))
+        share_scoped_source(383, "Tab 1")
+        cmd(154)
+        cmd(155)
+        check("isolated browser closes after the tab share", api.wait_for(lambda: not query(10)))
         cmd(203)
         cmd(143)
         check("captured pointer switched off", "Tắt" in label(143))
@@ -184,7 +303,7 @@ def main():
             except subprocess.TimeoutExpired:
                 process.terminate()
                 process.wait(timeout=10)
-    paths = ("src/main.cpp", "src/Mirror.cpp", "src/Mirror.h", "src/Preferences.h",
+    paths = ("src/main.cpp", "src/Mirror.cpp", "src/Mirror.h", "src/ScreenCursorGuard.h", "src/Preferences.h",
              "tests/mirror_cursor_guard_regression.cpp", "tests/cursor_ui_integration.py", "tests/run-cursor-ui.ps1")
     report = {"syntheticOutput": True, "syntheticClipApi": True, "physicalTwoDisplayTest": False,
               "passed": sum(checks.values()), "failed": sum(not v for v in checks.values()), "checks": checks,

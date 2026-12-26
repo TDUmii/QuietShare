@@ -30,7 +30,7 @@ try {
         $soakExe = Join-Path $output 'mirror-soak-regression.exe'
         Copy-Item -LiteralPath (Join-Path $output 'mirror-render-regression.exe') -Destination $soakExe -Force
         $sourceBinding = [ordered]@{}
-        foreach ($sourceFile in @('src/Mirror.cpp','src/Mirror.h','tests/mirror_render_regression.cpp')) {
+        foreach ($sourceFile in @('src/Mirror.cpp','src/Mirror.h','src/ScreenCursorGuard.h','tests/mirror_render_regression.cpp')) {
             $sourceBinding[$sourceFile] = (Get-FileHash -LiteralPath $sourceFile -Algorithm SHA256).Hash.ToLowerInvariant()
         }
         $sourceBinding['testBinarySha256'] = (Get-FileHash -LiteralPath $soakExe -Algorithm SHA256).Hash.ToLowerInvariant()

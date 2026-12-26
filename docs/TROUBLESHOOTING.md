@@ -8,15 +8,21 @@ Tra mã lỗi trình chiếu và quy trình riêng cho HDMI, TV không dây, cu�
 
 [Giới thiệu](../README.md) · [Thiết lập trình chiếu](PRIVACY.md)
 
+## Mouse crosses the right edge / Chuột chạy sang màn bên phải
+
+Check the version on Home and update to v0.26.7 or newer. Open **Presentation > Choose source**. Select **Screen**, **Window** or **Built-in tab** and start sharing. Look beside the FPS count. **Mouse on source** means the guard is active. If you see **Mouse free**, select **Lock mouse**. Switching apps or minimizing QuietShare should keep the right boundary active.
+
+Xem phiên bản ở Trang chủ và cập nhật lên v0.26.7 trở lên. Vào **Trình chiếu > Chọn nguồn**. Chọn **Màn hình**, **Cửa sổ** hoặc **Tab nội bộ** rồi bắt đầu chia sẻ. Nhìn cạnh số FPS. Dòng **Chuột ở màn nguồn** cho biết giới hạn đang hoạt động. Nếu thấy **Chuột tự do**, bấm **Giữ chuột**. Khi đổi ứng dụng hoặc thu nhỏ QuietShare, chuột vẫn được giữ ở mép phải.
+
 ## Mouse stays on one display / Chuột chỉ ở một màn hình
 
-During a **Screen** share, select **Release mouse** to use another display. Restore **Lock mouse** when ready. You can also use **Settings > Projection > Keep mouse on source**. These controls are independent of pointer visibility in the outgoing picture. **Stop** or **F8** ends the share and releases the mouse.
+During a **Screen, Window or Built-in tab** share, select **Release mouse** to use another display. Restore **Lock mouse** when ready. You can also use **Settings > Projection > Keep mouse on source**. These controls are independent of pointer visibility in the outgoing picture. **Stop** or **F8** ends the share and releases the mouse.
 
-Khi chia sẻ **Màn hình**, bấm **Thả chuột** để dùng màn khác. Bấm **Giữ chuột** khi muốn bật lại. Bạn cũng có thể đổi tại **Cài đặt > Trình chiếu > Giữ chuột ở màn nguồn**. Việc hiện con trỏ trên hình chiếu có công tắc riêng. **Dừng** hoặc **F8** kết thúc phiên và nhả chuột.
+Khi chia sẻ **Màn hình, Cửa sổ hoặc Tab nội bộ**, bấm **Thả chuột** để dùng màn khác. Bấm **Giữ chuột** khi muốn bật lại. Bạn cũng có thể đổi tại **Cài đặt > Trình chiếu > Giữ chuột ở màn nguồn**. Việc hiện con trỏ trên hình chiếu có công tắc riêng. **Dừng** hoặc **F8** kết thúc phiên và nhả chuột.
 
-If the board says **Mouse lock unavailable**, check whether another app is limiting the pointer. QuietShare respects that limit and retries when Windows releases it. Window and tab shares leave the mouse free.
+If the board says **Mouse lock unavailable**, check whether another app is limiting the pointer. QuietShare respects that limit and retries when Windows releases it. For a window or built-in tab share, keep QuietShare on the display where you want to use the mouse.
 
-Nếu bảng báo **Chưa giữ được chuột**, hãy kiểm tra xem ứng dụng khác có đang giới hạn chuột không. QuietShare giữ nguyên giới hạn đó và thử lại khi Windows nhả chuột. Chia sẻ cửa sổ và tab không giới hạn chuột.
+Nếu bảng báo **Chưa giữ được chuột**, hãy kiểm tra xem ứng dụng khác có đang giới hạn chuột không. QuietShare giữ nguyên giới hạn đó và thử lại khi Windows nhả chuột. Khi chia sẻ cửa sổ hoặc tab nội bộ, hãy đặt QuietShare trên màn bạn muốn dùng chuột trước khi bắt đầu.
 
 ## Content is locked or Start is unavailable / Nội dung bị khóa hoặc không bấm được Bắt đầu
 

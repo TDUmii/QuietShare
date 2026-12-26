@@ -71,7 +71,7 @@ public:
                      HWND window, bool capturePointer = true);
     bool StartFrames(const std::wstring &sourceId, const std::wstring &destinationId);
     // Physical cursor confinement is independent of the WGC pointer overlay.
-    // Only a confirmed full-screen source can acquire it.
+    // Screen, window and tab shares use the verified control display.
     void SetKeepCursorOnSource(bool enabled);
     bool CursorHeldOnSource() const;
     // Submit only the current source's decoded BGRA pixels on the owner thread.
